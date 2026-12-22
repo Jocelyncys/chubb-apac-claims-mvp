@@ -4,7 +4,7 @@ A local walkthrough for motor and property claims. The Angular app serves claima
 
 ## Run locally
 
-You need Docker with Compose v2. From the repository root, run:
+Use branch `claims-mvp` and Docker with Compose v2. The Compose file is [compose.yaml](compose.yaml). From the repository root, run:
 
 ```sh
 docker compose up --build -d
@@ -17,7 +17,12 @@ Open [http://localhost:4200](http://localhost:4200). If the app is still startin
 docker compose down
 ```
 
-Compose keeps the database and Kafka volumes across restarts. To discard **both** and restore the eight seed claims on the next startup, use `docker compose down -v`.
+Compose keeps the database and Kafka volumes across restarts. To remove the extra synthetic settled claim from the walkthrough and restore the eight seed claims, run the following from the repository root. **This deletes both project volumes and all locally created claims, attachments, and Kafka history.**
+
+```sh
+docker compose down -v
+docker compose up --build -d
+```
 
 ### Run from source
 
@@ -52,7 +57,7 @@ A **modular monolith** keeps one application, one transactional store and one re
 
 REST owns command validation and current claim reads. The claim update and outbox event commit together. The publisher sends JSON to `claims.events.v1`, keyed by claim UUID. The consumer writes a timeline entry and updates exposure in one transaction. The queue can show a change before the timeline and exposure catch up. See [ADR.md](ADR.md) for event fields and operational trade-offs.
 
-A claim is open while submitted, awaiting information, or awaiting review of a response. Exposure sums the open claims' estimated amounts per market and currency. It includes neither FX conversion nor actual payout accounting.
+A claim is open while submitted, awaiting information, or awaiting review of a response. Its estimate contributes to open reserve by market and currency. Settlement or rejection releases that estimate from the open reserve when Kafka updates the projection. Separate settled and paid totals, a payment ledger, and FX conversion are intentionally outside the MVP.
 
 ### REST endpoints
 
@@ -79,7 +84,7 @@ cd backend
 mvn test
 ```
 
-The integration suite starts an embedded Kafka broker and in-memory H2. It exercises HTTP submission, access checks, information exchange, decisions, audit projection, replay, and decimal exposure calculations. Run `npm ci && npm run build` from `frontend/` to validate the Angular production build.
+The integration suite starts an embedded Kafka broker and in-memory H2. It exercises HTTP submission, access checks, information exchange, decisions, audit projection, replay, and decimal exposure calculations. It also checks that simultaneous settle and reject requests yield one success, one conflict, and one Kafka decision, and that a failed outbox insert rolls back the decision. Run `npm ci && npm run build` from `frontend/` to validate the Angular production build.
 
 ## Out of Scope / Cut for Time
 

@@ -6,27 +6,43 @@ import demo.chubb.claims.exposure.ExposureProjection;
 import demo.chubb.claims.messaging.ClaimEvent;
 import demo.chubb.claims.messaging.ClaimMessaging;
 import demo.chubb.claims.workflow.ClaimStatus;
+import jakarta.servlet.ServletException;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
+import org.springframework.kafka.test.utils.KafkaTestUtils;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:integration;DB_CLOSE_DELAY=-1",
+        "spring.datasource.url=jdbc:h2:mem:integration;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=15000",
         "claims.seed.enabled=false"
 })
 @AutoConfigureMockMvc
@@ -37,6 +53,9 @@ class ClaimsIntegrationTest {
     @Autowired ExposureProjection exposure;
     @Autowired ClaimMessaging messaging;
     @Autowired KafkaTemplate<String, String> kafka;
+    @Autowired EmbeddedKafkaBroker broker;
+    @Autowired JdbcTemplate db;
+    @Autowired PlatformTransactionManager transactions;
 
     @Test
     void runsHttpWorkflowThroughKafkaAndKeepsExposureIdempotent() throws Exception {
@@ -104,6 +123,105 @@ class ClaimsIntegrationTest {
         assertThat(exposure.summary()).noneMatch(row -> row.currency().equals("THB"));
     }
 
+    @Test
+    void concurrentSettlementAndRejectionEmitOneDecision() throws Exception {
+        UUID claim = submit("AU", "100.00", UUID.randomUUID());
+        String path = "/api/claims/" + claim;
+        String winner;
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var responses = new TransactionTemplate(transactions).execute(transaction -> {
+                db.queryForObject("SELECT id FROM claims WHERE id = ? FOR UPDATE", UUID.class, claim);
+                var settle = workers.submit(() -> performDecision(path, "SETTLED").andReturn());
+                var reject = workers.submit(() -> performDecision(path, "REJECTED").andReturn());
+
+                // Release the row only after both HTTP transactions are waiting for it.
+                await().pollInSameThread().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                        assertThat(db.queryForObject("""
+                                SELECT COUNT(*) FROM INFORMATION_SCHEMA.SESSIONS WHERE BLOCKER_ID = SESSION_ID()
+                                """, Integer.class)).isEqualTo(2));
+                return List.of(settle, reject);
+            });
+            int settleStatus = responses.getFirst().get(15, TimeUnit.SECONDS).getResponse().getStatus();
+            int rejectStatus = responses.getLast().get(15, TimeUnit.SECONDS).getResponse().getStatus();
+            assertThat(List.of(settleStatus, rejectStatus)).containsExactlyInAnyOrder(200, 409);
+            winner = settleStatus == 200 ? "SETTLED" : "REJECTED";
+        }
+
+        mvc.perform(get(path).header("X-Demo-Actor", "staff-apac"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.claim.status").value(winner))
+                .andExpect(jsonPath("$.claim.version").value(2));
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() -> {
+            assertThat(messaging.timeline(claim)).hasSize(2);
+            assertThat(pendingEvents(claim)).isZero();
+        });
+        assertThat(publishedDecisions(claim)).singleElement().satisfies(event -> {
+            assertThat(event.status().name()).isEqualTo(winner);
+            assertThat(event.claimVersion()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void outboxInsertFailureRollsBackDecision() throws Exception {
+        UUID claim = submit("AU", "100.00", UUID.randomUUID());
+        String path = "/api/claims/" + claim;
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() -> {
+            assertThat(messaging.timeline(claim)).hasSize(1);
+            assertThat(pendingEvents(claim)).isZero();
+        });
+        String claimQuery = """
+                SELECT status, version, assignee_ref, decision_reason, updated_at FROM claims WHERE id = ?
+                """;
+        var submitted = db.queryForMap(claimQuery, claim);
+
+        db.execute("""
+                ALTER TABLE claim_outbox ADD CONSTRAINT deny_decision_outbox
+                CHECK (claim_id <> CAST('%s' AS UUID))
+                """.formatted(claim));
+        try {
+            assertThatThrownBy(() -> performDecision(path, "SETTLED"))
+                    .isInstanceOf(ServletException.class)
+                    .hasCauseInstanceOf(DataIntegrityViolationException.class)
+                    .rootCause().hasMessageContaining("DENY_DECISION_OUTBOX");
+            assertThat(db.queryForMap(claimQuery, claim)).isEqualTo(submitted);
+            assertThat(pendingEvents(claim)).isZero();
+            assertThat(messaging.timeline(claim)).extracting(ClaimMessaging.TimelineEntry::eventType)
+                    .containsExactly(ClaimEvent.SUBMITTED);
+        } finally {
+            db.execute("ALTER TABLE claim_outbox DROP CONSTRAINT deny_decision_outbox");
+        }
+
+        decision(path, "SETTLED", 200);
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() ->
+                assertThat(messaging.timeline(claim)).extracting(ClaimMessaging.TimelineEntry::status)
+                        .containsExactly(ClaimStatus.SUBMITTED, ClaimStatus.SETTLED));
+    }
+
+    private int pendingEvents(UUID claim) {
+        return db.queryForObject("SELECT COUNT(*) FROM claim_outbox WHERE claim_id = ?", Integer.class, claim);
+    }
+
+    private List<ClaimEvent> publishedDecisions(UUID claim) throws Exception {
+        var properties = KafkaTestUtils.consumerProps("decision-test-" + claim, "false", broker);
+        try (var consumer = new KafkaConsumer<>(properties, new StringDeserializer(), new StringDeserializer())) {
+            var partition = new TopicPartition(ClaimMessaging.TOPIC, 0);
+            var partitions = List.of(partition);
+            consumer.assign(partitions);
+            consumer.seekToBeginning(partitions);
+            int records = Math.toIntExact(consumer.endOffsets(partitions).get(partition) - consumer.position(partition));
+            List<ClaimEvent> decisions = new ArrayList<>();
+            for (var record : KafkaTestUtils.getRecords(consumer, Duration.ofSeconds(10), records)) {
+                if (record.key().equals(claim.toString())) {
+                    ClaimEvent event = json.readValue(record.value(), ClaimEvent.class);
+                    if (ClaimEvent.DECIDED.equals(event.eventType())) {
+                        decisions.add(event);
+                    }
+                }
+            }
+            return decisions;
+        }
+    }
+
     private ClaimEvent event(UUID id, long version, ClaimStatus status, String type) {
         return new ClaimEvent(UUID.randomUUID(), UUID.randomUUID(), id, version, type, status, Market.TH, "THB",
                 BigDecimal.TEN, "staff-apac", Instant.now());
@@ -118,9 +236,13 @@ class ClaimsIntegrationTest {
     }
 
     private void decision(String path, String outcome, int expectedStatus) throws Exception {
-        mvc.perform(post(path + "/decision").header("X-Demo-Actor", "staff-apac")
+        performDecision(path, outcome).andExpect(status().is(expectedStatus));
+    }
+
+    private ResultActions performDecision(String path, String outcome) throws Exception {
+        return mvc.perform(post(path + "/decision").header("X-Demo-Actor", "staff-apac")
                 .contentType("application/json").content("""
                         {"outcome":"%s","reason":"Reviewed repair quote"}
-                        """.formatted(outcome))).andExpect(status().is(expectedStatus));
+                        """.formatted(outcome)));
     }
 }
