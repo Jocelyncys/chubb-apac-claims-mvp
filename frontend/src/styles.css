@@ -128,3 +128,14 @@ form button { justify-self: start; }
   .risk-totals, .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-grid label:last-child { grid-column: 1 / -1; }
 }
+
+.team-panel { grid-column: 1 / -1; overflow-x: auto; }
+.team { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.team caption { text-align: left; color: #d4e9f3; font-size: .82rem; padding-bottom: .35rem; }
+.team th, .team td { padding: .35rem .4rem; text-align: right; border-top: 1px solid #53758b; }
+.team th[scope="row"], .team th:first-child { text-align: left; }
+.team thead th { color: #d4e9f3; font-weight: 600; }
+.team td { font-family: var(--mono); white-space: nowrap; }
+.team small { color: #d4e9f3; }
+.team tr.me { background: #213d56; }
+.pick-up { margin-bottom: 1rem; }

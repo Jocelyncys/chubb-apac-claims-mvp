@@ -310,6 +310,52 @@ class ClaimsIntegrationTest {
                         .containsExactly(ClaimStatus.SUBMITTED, ClaimStatus.SETTLED));
     }
 
+    @Test
+    void pickUpGuardsOwnershipAndFeedsTeamWorkload() throws Exception {
+        UUID decidedClaim = submit("HK", "300.00", UUID.randomUUID());
+        UUID openClaim = submit("HK", "50.00", UUID.randomUUID());
+        String path = "/api/claims/" + decidedClaim;
+
+        assign(path, "maya-tan").andExpect(status().isForbidden());
+        assign(path, "staff-sg").andExpect(status().isOk())
+                .andExpect(jsonPath("$.assigneeRef").value("staff-sg"))
+                .andExpect(jsonPath("$.version").value(2));
+        assign(path, "staff-sg").andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+        assign(path, "staff-apac").andExpect(status().isConflict());
+        decision(path, "SETTLED", 409); // staff-apac cannot decide staff-sg's claim
+        mvc.perform(post(path + "/decision").header("X-Demo-Actor", "staff-sg").contentType("application/json")
+                        .content("{\"outcome\":\"SETTLED\",\"reason\":\"Quote approved\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3));
+        assign(path, "staff-sg").andExpect(status().isConflict());
+        assign("/api/claims/" + openClaim, "staff-sg").andExpect(status().isOk());
+
+        mvc.perform(get("/api/workload").header("X-Demo-Actor", "maya-tan")).andExpect(status().isForbidden());
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() -> {
+            assertThat(messaging.timeline(decidedClaim)).extracting(ClaimMessaging.TimelineEntry::eventType)
+                    .containsExactly(ClaimEvent.SUBMITTED, ClaimEvent.ASSIGNED, ClaimEvent.DECIDED);
+            var body = mvc.perform(get("/api/workload").header("X-Demo-Actor", "staff-apac"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            var officer = json.readTree(body).get("officers").get(1);
+            assertThat(officer.get("ref").asText()).isEqualTo("staff-sg");
+            assertThat(officer.get("open").asLong()).isEqualTo(1);
+            assertThat(officer.get("oldestOpenSubmittedAt").isTextual()).isTrue();
+            assertThat(officer.get("decided").asLong()).isEqualTo(1);
+            assertThat(officer.get("settled").asLong()).isEqualTo(1);
+            assertThat(officer.get("avgHoursToDecision").isNumber()).isTrue();
+        });
+
+        // Other tests assert exact exposure across the shared database, so leave nothing open.
+        mvc.perform(post("/api/claims/" + openClaim + "/decision").header("X-Demo-Actor", "staff-sg")
+                        .contentType("application/json").content("{\"outcome\":\"REJECTED\",\"reason\":\"Test cleanup\"}"))
+                .andExpect(status().isOk());
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() ->
+                assertThat(exposure.summary()).noneMatch(row -> row.currency().equals("HKD")));
+    }
+
+    private ResultActions assign(String path, String actor) throws Exception {
+        return mvc.perform(post(path + "/assign").header("X-Demo-Actor", actor));
+    }
+
     private int pendingEvents(UUID claim) {
         return db.queryForObject("SELECT COUNT(*) FROM claim_outbox WHERE claim_id = ?", Integer.class, claim);
     }

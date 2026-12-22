@@ -3,6 +3,7 @@ package demo.chubb.claims.claims;
 import demo.chubb.claims.exposure.ExposureProjection;
 import demo.chubb.claims.messaging.ClaimMessaging;
 import demo.chubb.claims.workflow.ClaimStatus;
+import demo.chubb.claims.workload.WorkloadReport;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -33,12 +34,15 @@ public class ClaimsController {
     private final ClaimService service;
     private final ClaimMessaging messaging;
     private final ExposureProjection exposure;
+    private final WorkloadReport workload;
 
-    ClaimsController(ClaimRepository claims, ClaimService service, ClaimMessaging messaging, ExposureProjection exposure) {
+    ClaimsController(ClaimRepository claims, ClaimService service, ClaimMessaging messaging, ExposureProjection exposure,
+                     WorkloadReport workload) {
         this.claims = claims;
         this.service = service;
         this.messaging = messaging;
         this.exposure = exposure;
+        this.workload = workload;
     }
 
     @GetMapping("/session")
@@ -65,6 +69,12 @@ public class ClaimsController {
                  @Valid @RequestBody Submission input) {
         return service.submit(DemoIdentity.from(actor), input.market(), input.line(),
                 input.estimatedAmount(), input.description().strip(), correlation, idempotencyKey);
+    }
+
+    @PostMapping("/claims/{id}/assign")
+    Claim assign(@PathVariable UUID id, @RequestHeader(name = ACTOR, required = false) String actor,
+                 @RequestAttribute(CorrelationFilter.ATTRIBUTE) UUID correlation) {
+        return service.assign(id, DemoIdentity.from(actor), correlation);
     }
 
     @PostMapping("/claims/{id}/info-request")
@@ -115,6 +125,12 @@ public class ClaimsController {
     List<ExposureProjection.Exposure> exposure(@RequestHeader(name = ACTOR, required = false) String actor) {
         DemoIdentity.from(actor).require(DemoIdentity.Role.STAFF);
         return exposure.summary();
+    }
+
+    @GetMapping("/workload")
+    WorkloadReport.Workload workload(@RequestHeader(name = ACTOR, required = false) String actor) {
+        DemoIdentity.from(actor).require(DemoIdentity.Role.STAFF);
+        return workload.summary(DemoIdentity.STAFF);
     }
 
     public record Submission(@NotNull Claim.Market market, @NotNull Claim.Line line,

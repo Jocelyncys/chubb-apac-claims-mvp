@@ -50,10 +50,33 @@ class ClaimService {
     }
 
     @Transactional
+    public Claim assign(UUID id, DemoIdentity actor, UUID correlationId) {
+        actor.require(DemoIdentity.Role.STAFF);
+        Claim current = claims.get(id, actor, true);
+        if (!current.status().isOpen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A closed claim cannot be picked up");
+        }
+        requireUnassignedOrOwnedBy(current, actor);
+        if (actor.ref().equals(current.assigneeRef())) {
+            return current; // Picking up your own claim again changes nothing and emits no event.
+        }
+        claims.assign(id, actor.ref());
+        claims.updateStatus(id, current.status(), Instant.now());
+        Claim updated = claims.get(id, actor, false);
+        messaging.enqueue(ClaimEvent.from(updated, ClaimEvent.ASSIGNED, actor.ref(), correlationId));
+        return updated;
+    }
+
+    @Transactional
     public Claim act(UUID id, DemoIdentity actor, ClaimStatus.Action action, String note,
                      ClaimRepository.Attachment attachment, UUID correlationId) {
         actor.require(action == ClaimStatus.Action.PROVIDE_INFO ? DemoIdentity.Role.CLAIMANT : DemoIdentity.Role.STAFF);
-        ClaimStatus next = claims.get(id, actor, true).status().transition(action);
+        Claim current = claims.get(id, actor, true);
+        ClaimStatus next = current.status().transition(action);
+        if (actor.role() == DemoIdentity.Role.STAFF) {
+            // An unassigned claim is picked up implicitly by the officer who acts on it.
+            requireUnassignedOrOwnedBy(current, actor);
+        }
         String eventType = switch (action) {
             case REQUEST_INFO -> {
                 claims.requestInfo(id, actor.ref(), note);
@@ -72,5 +95,11 @@ class ClaimService {
         Claim updated = claims.get(id, actor, false);
         messaging.enqueue(ClaimEvent.from(updated, eventType, actor.ref(), correlationId));
         return updated;
+    }
+
+    private static void requireUnassignedOrOwnedBy(Claim claim, DemoIdentity actor) {
+        if (claim.assigneeRef() != null && !claim.assigneeRef().equals(actor.ref())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Claim is assigned to " + claim.assigneeRef());
+        }
     }
 }

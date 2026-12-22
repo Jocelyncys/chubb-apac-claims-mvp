@@ -1,7 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Actor, Claim, ClaimsApi, Detail, Exposure, Market, Outcome, Status, Submission, markets } from './claims-api';
+import { Actor, Claim, ClaimsApi, Detail, Exposure, Market, Outcome, Status, Submission, Workload, markets, people } from './claims-api';
 
 const labels: Record<Status, string> = {
   SUBMITTED: 'Submitted',
@@ -20,12 +20,13 @@ const isOpen = (claim: Claim) => claim.status !== 'SETTLED' && claim.status !== 
 })
 export class App {
   readonly actor = signal<Actor>('staff-apac');
-  readonly staff = computed(() => this.actor() === 'staff-apac');
+  readonly staff = computed(() => this.actor().startsWith('staff-'));
   readonly claims = signal<Claim[]>([]);
   readonly exposure = signal<Exposure[]>([]);
+  readonly workload = signal<Workload | null>(null);
   readonly detail = signal<Detail | null>(null);
   readonly selected = signal<string | null>(null);
-  readonly filter = signal<'ALL' | 'OPEN' | 'CLOSED'>('ALL');
+  readonly filter = signal<'ALL' | 'OPEN' | 'UNASSIGNED' | 'MINE' | 'CLOSED'>('ALL');
   readonly busy = signal(false);
   readonly loading = signal(true);
   readonly error = signal('');
@@ -36,13 +37,19 @@ export class App {
   readonly marketCodes = Object.keys(markets) as Market[];
   readonly markets = markets;
   readonly labels = labels;
+  readonly people = people;
   readonly openCount = computed(() => this.claims().filter(isOpen).length);
-  readonly waitingCount = computed(() => this.claims().filter(claim => claim.status === 'INFO_REQUESTED').length);
   readonly assignedCount = computed(() => this.claims()
     .filter(claim => isOpen(claim) && claim.assigneeRef === this.actor()).length);
   readonly visibleClaims = computed(() => this.claims().filter(claim => {
     const filter = this.filter();
-    return filter === 'ALL' || (filter === 'OPEN' ? isOpen(claim) : !isOpen(claim));
+    switch (filter) {
+      case 'ALL': return true;
+      case 'OPEN': return isOpen(claim);
+      case 'UNASSIGNED': return isOpen(claim) && claim.assigneeRef === null;
+      case 'MINE': return isOpen(claim) && claim.assigneeRef === this.actor();
+      case 'CLOSED': return !isOpen(claim);
+    }
   }));
   readonly timelinePending = computed(() => {
     const detail = this.detail();
@@ -71,6 +78,7 @@ export class App {
     this.actor.set(actor);
     this.claims.set([]);
     this.exposure.set([]);
+    this.workload.set(null);
     this.selected.set(null);
     this.detail.set(null);
     this.filter.set('ALL');
@@ -96,10 +104,13 @@ export class App {
     const api = new ClaimsApi(this.actor());
     this.refreshing = true;
     try {
-      const [claims, exposure] = await Promise.all([api.list(), this.staff() ? api.exposure() : []]);
+      const staff = this.staff();
+      const [claims, exposure, workload] = await Promise.all([
+        api.list(), staff ? api.exposure() : [], staff ? api.workload() : null]);
       if (sequence !== this.sequence) return;
       this.claims.set(claims);
       this.exposure.set(exposure);
+      this.workload.set(workload);
       const id = claims.some(claim => claim.id === preferred) ? preferred : claims[0]?.id ?? null;
       this.selected.set(id);
       const detail = id ? await api.detail(id) : null;
@@ -132,6 +143,10 @@ export class App {
     });
   }
 
+  pickUp(id: string) {
+    return this.mutate(api => api.assign(id), 'Claim picked up.');
+  }
+
   respond(id: string) {
     return this.mutate(api => api.provideInfo(id, this.note, this.file), 'Information sent.');
   }
@@ -161,6 +176,10 @@ export class App {
     } catch (error) {
       this.error.set(this.message(error));
     }
+  }
+
+  name(ref: string | null) {
+    return ref === null ? 'Unassigned' : people[ref] ?? ref;
   }
 
   ref(id: string) {

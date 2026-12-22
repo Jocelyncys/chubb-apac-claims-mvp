@@ -1,4 +1,11 @@
-export type Actor = 'maya-tan' | 'alex-lim' | 'staff-apac';
+export type Actor = 'maya-tan' | 'alex-lim' | 'staff-apac' | 'staff-sg';
+
+export const people: Record<string, string> = {
+  'staff-apac': 'APAC officer',
+  'staff-sg': 'Singapore officer',
+  'maya-tan': 'Maya Tan',
+  'alex-lim': 'Alex Lim',
+};
 export type Status = 'SUBMITTED' | 'INFO_REQUESTED' | 'INFO_PROVIDED' | 'SETTLED' | 'REJECTED';
 export type Outcome = Extract<Status, 'SETTLED' | 'REJECTED'>;
 
@@ -38,7 +45,7 @@ export interface Claim extends Omit<Submission, 'estimatedAmount'> {
 
 export interface Detail {
   claim: Claim;
-  timeline: { eventId: string; version: number; status: Status; occurredAt: string }[];
+  timeline: { eventId: string; version: number; eventType: string; status: Status; actorRef: string; occurredAt: string }[];
 }
 
 export interface Exposure {
@@ -48,12 +55,30 @@ export interface Exposure {
   amount: number;
 }
 
+export interface Officer {
+  ref: string;
+  open: number;
+  awaitingInfo: number;
+  oldestOpenSubmittedAt: string | null;
+  decided: number;
+  settled: number;
+  avgHoursToDecision: number | null;
+}
+
+export interface Workload {
+  unassigned: number;
+  oldestUnassignedSubmittedAt: string | null;
+  officers: Officer[];
+}
+
 export class ClaimsApi {
   constructor(private readonly actor: Actor) {}
 
   list() { return this.read<Claim[]>('/claims'); }
   detail(id: string) { return this.read<Detail>(`/claims/${id}`); }
   exposure() { return this.read<Exposure[]>('/exposure'); }
+  workload() { return this.read<Workload>('/workload'); }
+  assign(id: string) { return this.write<Claim>(`/claims/${id}/assign`, {}); }
   submit(input: Submission, idempotencyKey: string) {
     return this.write<Claim>('/claims', input, idempotencyKey);
   }

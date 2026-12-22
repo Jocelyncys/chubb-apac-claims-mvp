@@ -4,7 +4,8 @@
     <label class="identity">
       <span>Demo identity</span>
       <select aria-label="Demo identity" [ngModel]="actor()" (ngModelChange)="switchActor($event)" [disabled]="busy()">
-        <option value="staff-apac">Claims staff</option>
+        <option value="staff-apac">APAC officer · Claims staff</option>
+        <option value="staff-sg">Singapore officer · Claims staff</option>
         <option value="maya-tan">Maya Tan · Claimant</option>
         <option value="alex-lim">Alex Lim · Claimant</option>
       </select>
@@ -39,7 +40,7 @@
         <h2>Workload</h2>
         <dl class="metrics">
           <div><dt>Open claims</dt><dd>{{ loading() ? '—' : openCount() }}</dd></div>
-          <div><dt>Awaiting information</dt><dd>{{ loading() ? '—' : waitingCount() }}</dd></div>
+          <div><dt>Unassigned</dt><dd>{{ workload()?.unassigned ?? '—' }}</dd></div>
           <div><dt>Assigned to me</dt><dd>{{ loading() ? '—' : assignedCount() }}</dd></div>
         </dl>
       </article>
@@ -59,6 +60,29 @@
         }
         <p class="projection-note">Estimates by local currency · updates automatically</p>
       </article>
+      @if (workload(); as team) {
+        <article class="metric-panel team-panel">
+          <table class="team">
+            <caption>Team workload and performance</caption>
+            <thead>
+              <tr><th scope="col">Officer</th><th scope="col">Open</th><th scope="col">Waiting</th>
+                <th scope="col">Oldest open</th><th scope="col">Decided</th><th scope="col" title="Average hours from submission to decision">Avg decision</th></tr>
+            </thead>
+            <tbody>
+              @for (officer of team.officers; track officer.ref) {
+                <tr [class.me]="officer.ref === actor()">
+                  <th scope="row">{{ name(officer.ref) }}</th>
+                  <td>{{ officer.open }}</td>
+                  <td>{{ officer.awaitingInfo }}</td>
+                  <td>{{ officer.oldestOpenSubmittedAt ? (officer.oldestOpenSubmittedAt | date:'d MMM') : '—' }}</td>
+                  <td>{{ officer.decided }} <small>({{ officer.settled }} settled)</small></td>
+                  <td>{{ officer.avgHoursToDecision === null ? '—' : (officer.avgHoursToDecision | number:'1.1-1') + ' h' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </article>
+      }
     </section>
   }
 
@@ -102,6 +126,10 @@
           <select aria-label="Filter by status" [ngModel]="filter()" (ngModelChange)="filter.set($event)">
             <option value="ALL">All statuses</option>
             <option value="OPEN">Open</option>
+            @if (staff()) {
+              <option value="UNASSIGNED">Unassigned</option>
+              <option value="MINE">Assigned to me</option>
+            }
             <option value="CLOSED">Closed</option>
           </select>
         </label>
@@ -143,8 +171,8 @@
           <div><dt>Market</dt><dd>{{ markets[item.claim.market].name }}</dd></div>
           <div><dt>Estimate</dt><dd>{{ item.claim.currency }} {{ item.claim.estimatedAmount | number:'1.2-2' }}</dd></div>
           @if (staff()) {
-            <div><dt>Claimant</dt><dd>{{ item.claim.claimantRef === 'maya-tan' ? 'Maya Tan' : 'Alex Lim' }}</dd></div>
-            <div><dt>Assignee</dt><dd>{{ item.claim.assigneeRef ?? 'Unassigned' }}</dd></div>
+            <div><dt>Claimant</dt><dd>{{ name(item.claim.claimantRef) }}</dd></div>
+            <div><dt>Assignee</dt><dd>{{ name(item.claim.assigneeRef) }}</dd></div>
           }
         </dl>
         <p class="description">{{ item.claim.description }}</p>
@@ -164,7 +192,15 @@
           </section>
         }
 
-        @if (staff() && (item.claim.status === 'SUBMITTED' || item.claim.status === 'INFO_PROVIDED')) {
+        @if (staff() && item.claim.status !== 'SETTLED' && item.claim.status !== 'REJECTED') {
+          @if (item.claim.assigneeRef === null) {
+            <button class="primary pick-up" type="button" [disabled]="busy()" (click)="pickUp(item.claim.id)">Pick up claim</button>
+          } @else if (item.claim.assigneeRef !== actor()) {
+            <p class="muted pick-up">Assigned to {{ name(item.claim.assigneeRef) }}. Only they can act on this claim.</p>
+          }
+        }
+        @if (staff() && (item.claim.status === 'SUBMITTED' || item.claim.status === 'INFO_PROVIDED')
+            && (item.claim.assigneeRef === null || item.claim.assigneeRef === actor())) {
           <form class="action-form" (ngSubmit)="review(item.claim.id)">
             <h3>Review claim</h3>
             <label>Action
@@ -198,7 +234,7 @@
           <ol>
             @for (event of item.timeline; track event.eventId) {
               <li>
-                <strong>{{ labels[event.status] }}</strong>
+                <strong>{{ event.eventType === 'claim.assigned' ? 'Picked up by ' + name(event.actorRef) : labels[event.status] }}</strong>
                 <time [attr.datetime]="event.occurredAt">{{ event.occurredAt | date:'medium' }}</time>
               </li>
             }

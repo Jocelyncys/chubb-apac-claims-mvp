@@ -69,6 +69,10 @@ class ClaimRepository {
                 claim.version(), timestamp(claim.updatedAt()), idempotencyKey);
     }
 
+    void assign(UUID id, String assignee) {
+        db.update("UPDATE claims SET assignee_ref = ? WHERE id = ?", assignee, id);
+    }
+
     void requestInfo(UUID id, String assignee, String note) {
         db.update("""
                 UPDATE claims SET assignee_ref = ?, info_request = ?, info_response = NULL,
