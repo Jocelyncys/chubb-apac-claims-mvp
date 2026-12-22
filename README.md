@@ -1,0 +1,89 @@
+# Chubb APAC Claims MVP
+
+A local walkthrough for motor and property claims. The Angular app serves claimants and claims staff. Spring Boot owns claim state, H2 stores it, and Kafka carries events that update the claim timeline and exposure summary.
+
+## Run locally
+
+You need Docker with Compose v2. From the repository root, run:
+
+```sh
+docker compose up --build -d
+docker compose ps
+```
+
+Open [http://localhost:4200](http://localhost:4200). If the app is still starting, check `docker compose logs backend kafka`. The API is at `http://localhost:18080/api`, and Kafka listens on `localhost:9092`. All three published ports are loopback-only. Set `CLAIMS_WEB_PORT` or `CLAIMS_API_PORT` to change a published app port.
+
+```sh
+docker compose down
+```
+
+Compose keeps the database and Kafka volumes across restarts. To discard **both** and restore the eight seed claims on the next startup, use `docker compose down -v`.
+
+### Run from source
+
+Use Java 21, Maven 3.9+, and Node 22.12+ on the Node 22 line. On PowerShell use `npm.cmd` if script execution blocks `npm`. [Spring Boot requirements](https://docs.spring.io/spring-boot/3.5/system-requirements.html) · [Angular version compatibility](https://angular.dev/reference/versions)
+
+```sh
+# Terminal 1, repository root
+docker compose -p chubb-claims-dev up -d kafka
+
+# Terminal 2, repository root
+cd backend
+mvn spring-boot:run
+
+# Terminal 3, repository root
+cd frontend
+npm ci
+npm start
+```
+
+Run `docker compose down` before switching from the full stack to free the ports. The dev Compose project keeps its Kafka data separate from the full stack. The source-run backend writes to `backend/data/` and connects to `localhost:9092`. Stop the dev broker with `docker compose -p chubb-claims-dev down`.
+
+## Walkthrough
+
+1. Start in **Claims staff**. The eight seed claims cover motor and property across Singapore, Malaysia, Australia, Hong Kong, Thailand, and the Philippines. Workload reflects the live queue. Open liability totals arrive through Kafka and remain in local currency.
+2. Switch to **Maya Tan · Claimant** and submit a new claim, or open the seeded Singapore property claim that asks for a plumber's report. The claimant sees only their own claims.
+3. As **Claims staff**, open the newly submitted claim and request information. Switch to Maya and send a response, optionally with a PDF or TXT attachment up to 2 MB.
+4. As staff, settle or reject the claim and record a reason. Switch to Maya to see the decision and status timeline. The exposure projection removes the closed claim from its currency bucket. Alex Lim's seeded claims include both a settlement and a rejection.
+
+## Architecture
+
+A **modular monolith** keeps one application, one transactional store and one release for the sprint. The four Java packages separate claim ownership and REST commands, workflow rules, exposure math, and Kafka transport. This keeps the eventual-consistency boundary visible without introducing service discovery, remote workflow calls, or multiple databases.
+
+REST owns command validation and current claim reads. The claim update and outbox event commit together. The publisher sends JSON to `claims.events.v1`, keyed by claim UUID. The consumer writes a timeline entry and updates exposure in one transaction. The queue can show a change before the timeline and exposure catch up. See [ADR.md](ADR.md) for event fields and operational trade-offs.
+
+A claim is open while submitted, awaiting information, or awaiting review of a response. Exposure sums the open claims' estimated amounts per market and currency. It includes neither FX conversion nor actual payout accounting.
+
+### REST endpoints
+
+Include `X-Demo-Actor: staff-apac`, `maya-tan`, or `alex-lim`. Commands accept an optional UUID in `X-Correlation-Id`, which is generated if omitted and carried through Kafka to the audit timeline.
+
+| Method and route | Who can use it | Body |
+| --- | --- | --- |
+| `GET /api/session` | Any demo actor | — |
+| `GET /api/claims` | Staff or claimant, scoped by owner | — |
+| `GET /api/claims/{id}` | Staff or owner | — |
+| `POST /api/claims` | Claimant | JSON `market`, `line` (`MOTOR` or `PROPERTY`), `estimatedAmount`, `description` |
+| `POST /api/claims/{id}/info-request` | Staff | JSON `note` |
+| `POST /api/claims/{id}/info-response` | Owner | Multipart `note` and/or `file` |
+| `GET /api/claims/{id}/attachment` | Staff or owner | — |
+| `POST /api/claims/{id}/decision` | Staff | JSON `outcome` (`SETTLED` or `REJECTED`) and `reason` |
+| `GET /api/exposure` | Staff | — |
+
+Invalid transitions return HTTP 409. The staff actor becomes the assignee when requesting information or recording a decision.
+
+## Tests
+
+```sh
+cd backend
+mvn test
+```
+
+The integration suite starts an embedded Kafka broker and in-memory H2. It exercises HTTP submission, access checks, information exchange, decisions, audit projection, replay, and decimal exposure calculations. Run `npm ci && npm run build` from `frontend/` to validate the Angular production build.
+
+## Out of Scope / Cut for Time
+
+- Real authentication, staff provisioning, market entitlements, and SSO. Demo identities are selectable by request header.
+- Real policy lookup, fraud checks, payment execution, notifications, and FX conversion.
+- Multi-staff assignment, pagination, document scanning, and retention. Each claim stores only its latest information request, response, and attachment. The timeline retains transition metadata.
+- Horizontal scaling, broker redundancy, schema registry, dead-letter handling, migrations, and administrative replay tooling. Use synthetic data in this single-instance demo.

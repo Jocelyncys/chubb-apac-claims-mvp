@@ -1,0 +1,71 @@
+# ADR 001 · Modular monolith and asynchronous projections
+
+**Status** Accepted for the local MVP
+
+## Context and decision
+
+The sprint needs one visible transaction path across both roles, durable local state, and a real Kafka boundary. Use one Spring Boot deployable with JDBC and H2, one Angular app, and one single-node Kafka broker in Compose.
+
+| Module | Responsibility |
+| --- | --- |
+| `claims` | Claim data, demo identity, HTTP endpoints, and transaction orchestration |
+| `workflow` | Permitted transitions and open or closed status |
+| `messaging` | Transactional outbox, Kafka publisher and listener, and append-only timeline metadata |
+| `exposure` | Latest claim snapshot and liability counts and sums per market and currency |
+
+REST serves commands and authoritative claim reads. Kafka distributes committed transition snapshots to update the audit and exposure read models. One deployment keeps state validation and outbox writes in the same transaction and avoids service-to-service workflow calls.
+
+## Workflow
+
+```mermaid
+stateDiagram-v2
+    [*] --> SUBMITTED: Claimant submits
+    SUBMITTED --> INFO_REQUESTED: Staff requests information
+    INFO_REQUESTED --> INFO_PROVIDED: Claimant responds
+    INFO_PROVIDED --> INFO_REQUESTED: Staff requests more information
+    SUBMITTED --> SETTLED: Staff settles
+    INFO_PROVIDED --> SETTLED: Staff settles
+    SUBMITTED --> REJECTED: Staff rejects
+    INFO_PROVIDED --> REJECTED: Staff rejects
+    SETTLED --> [*]
+    REJECTED --> [*]
+```
+
+A database row lock serializes competing workflow commands for each claim.
+
+## Event contract
+
+Topic `claims.events.v1` has one partition, with the canonical claim UUID string as key. Events carry UTC timestamps and contain no free-text claim descriptions, correspondence, or attachments.
+
+| eventType | Emitted when |
+| --- | --- |
+| `claim.submitted` | A claimant creates a claim |
+| `claim.info_requested` | Staff requests information |
+| `claim.info_provided` | The claimant responds |
+| `claim.decided` | Staff settles or rejects a claim, as indicated by `status` |
+
+Example value:
+
+```json
+{
+  "eventId": "f39b4236-ed1e-4e73-9fb7-bad713f906c8",
+  "correlationId": "15028ab1-3b54-4f2c-b196-bcdc4d48ceeb",
+  "claimId": "42716bca-f561-41fa-b7f5-21ef3d7df2bb",
+  "claimVersion": 1,
+  "eventType": "claim.submitted",
+  "status": "SUBMITTED",
+  "market": "SG",
+  "currency": "SGD",
+  "estimatedAmount": 12450.00,
+  "actorRef": "maya-tan",
+  "occurredAt": "2026-12-22T03:30:00Z"
+}
+```
+
+## Consistency and operating limits
+
+- The publisher removes an outbox row after Kafka acknowledges delivery. A crash between acknowledgement and deletion can resend the same event. The consumer checks the event UUID and commits the audit record and exposure snapshot atomically before acknowledging the Kafka offset.
+- Exposure upserts only a newer claim version, so an older event can fill the audit timeline without reopening exposure. Multiple workers and publishers would require additional coordination. The MVP uses one database, one publisher and one partition.
+- REST commands read and lock the current claim. Command correlation IDs support tracing. Claim creation has no HTTP idempotency key, so replaying a create request after a lost response can create a second claim.
+- The workload and claim status are authoritative, while exposure and audit may lag during broker downtime. The UI polls once every three seconds. If rebuilding the demo from scratch, reset Kafka and H2 together. A single-broker deployment has no redundancy or automated reconciliation.
+- The demo assumes trusted local Kafka producers. It has no schema registry, explicit dead-letter topic, or operator retry controls. Kafka and the database volumes are local plaintext stores. Use synthetic data, reset both stores for a fresh demo, and see the [AI journal](AI_JOURNAL.md) for the security and data shortcuts.
