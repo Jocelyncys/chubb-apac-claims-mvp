@@ -17,7 +17,9 @@ function Read-ClaimsApi([string]$Path) {
     if ([string]$response.Headers['X-Correlation-Id'] -ne $correlation) {
         throw "Correlation header mismatch on $Path."
     }
-    $response.Content | ConvertFrom-Json
+    # Windows PowerShell 5.1 emits a JSON array as one object; assigning first unrolls it into items.
+    $data = $response.Content | ConvertFrom-Json
+    $data
 }
 
 $deadline = [DateTime]::UtcNow.AddSeconds($WaitSeconds)
