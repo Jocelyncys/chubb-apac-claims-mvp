@@ -136,6 +136,34 @@ Snapshots, screenshots and console logs are committed as evidence. Before commit
 
 **Caught:** the old summary row "Command and event identity" still said a retried create could produce a second claim. That stopped being true in `9509e95`. Fixed below.
 
+### Session 9: Claude Code, edit and withdraw before pick-up
+
+**Asked:** "make the claim is able to edit and delete when submitted before it proceed to next status (it is valid when a insurance claim progress?)". Partway through I added: "rmb do validation for each input, especially to prevent from security attack".
+
+**AI pushed back on delete:** insurers do not delete claims. Records are kept for audit, regulators, and fraud checks, and the industry action is a *withdrawal*. In this codebase a hard delete would also leave the `claim.submitted` event in Kafka and the exposure row still counting the claim as open.
+
+**I chose:**
+- Withdraw over delete.
+- Changes allowed only while the claim is `SUBMITTED` **and nobody has picked it up**, so an officer never reviews details that change underneath them.
+
+**Accepted:**
+- Amend and withdraw take the same row lock as pick-up and emit `claim.amended` and `claim.withdrawn` through the outbox, so exposure updates with no new projection code.
+- Market cannot be amended because it fixes the currency; a wrong market means withdraw and re-submit.
+
+**Validation:**
+- Typed UUID path IDs.
+- Body records that bind only their declared fields, so a `status` or `assigneeRef` sent by the client is ignored.
+- Amount and length bounds.
+- 403 for staff and 404 for another claimant, so the claim's existence is not revealed.
+- A new rule that rejects control characters (null bytes, terminal escapes) in **every** free-text field, not just the new ones.
+
+**AI mistake caught:** adding the `WITHDRAW` action broke compilation of the existing `act()` switch. That surfaced on the first test run, and the fix makes that path refuse explicitly. The workload SQL, the smoke check, and the UI's open-claim filter also hard-coded the closed statuses and needed `WITHDRAWN` added.
+
+**Verified:**
+- 14 tests pass: 10 integration and 4 unit.
+- The Angular build succeeds.
+- On a separate stack: the edit moved HKD exposure from 18,200 to 16,500, the withdrawn THB claim left exposure, the unassigned count went from 4 to 3, and an edit on a picked-up claim returned 409.
+
 ## Decision summary
 
 Each row links to the code that implements it. The Log above has the story behind each one.
@@ -158,6 +186,7 @@ Each row links to the code that implements it. The Log above has the story behin
 | Attachment and tracing checks | Challenged relying on filenames and caller-provided content types alone. | Added byte and size checks, guarded download headers, and correlation IDs that appear on API responses and in logs. Format checks leave document scanning outside the demo. | [ClaimAttachments.java](backend/src/main/java/demo/chubb/claims/claims/ClaimAttachments.java), [CorrelationFilter.java](backend/src/main/java/demo/chubb/claims/claims/CorrelationFilter.java), `9509e95` |
 | Demo reproducibility | Considered an API endpoint that deletes claims. | Kept reset at the Compose boundary with a preview and explicit apply flag. Added read-only checks against the API, timeline, and exposure so the smoke run leaves the queue intact. | [reset-demo.ps1](scripts/reset-demo.ps1), [smoke-check.ps1](scripts/smoke-check.ps1), `9509e95` |
 | Pick-up and team workload | Accepted pick-up as a versioned `claim.assigned` event and an assignee guard on staff actions. | The audit records who took each claim, and other officers get 409. Workload combines open counts from `claims` with decision figures from the Kafka timeline. Reassignment, release, and SLA targets are deferred. | [ClaimService.java](backend/src/main/java/demo/chubb/claims/claims/ClaimService.java), [WorkloadReport.java](backend/src/main/java/demo/chubb/claims/workload/WorkloadReport.java), `f91118f`. Maven: 11 tests, 0 failures |
+| Claimant edit and withdraw | Asked for edit and delete. The AI challenged delete: insurers keep claim records, and a hard delete would orphan published events and open exposure. | Withdraw is a closed status. Edit and withdraw are allowed only while the claim is submitted and unassigned, under the pick-up row lock. Every free-text field rejects control characters. | [ClaimService.java](backend/src/main/java/demo/chubb/claims/claims/ClaimService.java), [ClaimStatus.java](backend/src/main/java/demo/chubb/claims/workflow/ClaimStatus.java), [ClaimsController.java](backend/src/main/java/demo/chubb/claims/claims/ClaimsController.java). Maven: 14 tests, 0 failures |
 | Browser evidence and credentials | Playwright output was git-ignored wholesale. I overrode that. | Snapshots, screenshots, and console logs are committed as verification evidence. Env files, keys, browser auth state, cookies, and HAR captures stay ignored. | [.gitignore](.gitignore), [.playwright-mcp/.gitignore](.playwright-mcp/.gitignore), `33160b0` |
 
 ## Appendix: full Codex prompts

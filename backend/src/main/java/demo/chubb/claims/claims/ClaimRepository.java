@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -67,6 +68,11 @@ class ClaimRepository {
                 """, claim.id(), claim.market().name(), claim.currency(), claim.line().name(),
                 claim.status().name(), claim.estimatedAmount(), claim.claimantRef(), claim.description(),
                 claim.version(), timestamp(claim.updatedAt()), idempotencyKey);
+    }
+
+    void amend(UUID id, Claim.Line line, BigDecimal amount, String description) {
+        db.update("UPDATE claims SET line = ?, estimated_amount = ?, description = ? WHERE id = ?",
+                line.name(), amount, description, id);
     }
 
     void assign(UUID id, String assignee) {

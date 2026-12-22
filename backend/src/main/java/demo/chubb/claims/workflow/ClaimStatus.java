@@ -4,10 +4,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 public enum ClaimStatus {
-    SUBMITTED, INFO_REQUESTED, INFO_PROVIDED, SETTLED, REJECTED;
+    SUBMITTED, INFO_REQUESTED, INFO_PROVIDED, SETTLED, REJECTED, WITHDRAWN;
 
     public enum Action {
-        REQUEST_INFO, PROVIDE_INFO, SETTLE, REJECT
+        REQUEST_INFO, PROVIDE_INFO, SETTLE, REJECT, WITHDRAW
     }
 
     public ClaimStatus transition(Action action) {
@@ -21,11 +21,17 @@ public enum ClaimStatus {
             }
             case SETTLE -> requireReviewable(SETTLED);
             case REJECT -> requireReviewable(REJECTED);
+            case WITHDRAW -> {
+                if (this != SUBMITTED) {
+                    throw conflict();
+                }
+                yield WITHDRAWN;
+            }
         };
     }
 
     public boolean isOpen() {
-        return this != SETTLED && this != REJECTED;
+        return this != SETTLED && this != REJECTED && this != WITHDRAWN;
     }
 
     private ClaimStatus requireReviewable(ClaimStatus next) {

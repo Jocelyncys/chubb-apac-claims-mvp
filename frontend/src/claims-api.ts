@@ -6,7 +6,7 @@ export const people: Record<string, string> = {
   'maya-tan': 'Maya Tan',
   'alex-lim': 'Alex Lim',
 };
-export type Status = 'SUBMITTED' | 'INFO_REQUESTED' | 'INFO_PROVIDED' | 'SETTLED' | 'REJECTED';
+export type Status = 'SUBMITTED' | 'INFO_REQUESTED' | 'INFO_PROVIDED' | 'SETTLED' | 'REJECTED' | 'WITHDRAWN';
 export type Outcome = Extract<Status, 'SETTLED' | 'REJECTED'>;
 
 export const markets = {
@@ -27,6 +27,8 @@ export interface Submission {
   estimatedAmount: number | null;
   description: string;
 }
+
+export type Amendment = Omit<Submission, 'market'>;
 
 export interface Claim extends Omit<Submission, 'estimatedAmount'> {
   id: string;
@@ -78,6 +80,8 @@ export class ClaimsApi {
   detail(id: string) { return this.read<Detail>(`/claims/${id}`); }
   exposure() { return this.read<Exposure[]>('/exposure'); }
   workload() { return this.read<Workload>('/workload'); }
+  amend(id: string, input: Amendment) { return this.write<Claim>(`/claims/${id}`, input, undefined, 'PUT'); }
+  withdraw(id: string) { return this.write<Claim>(`/claims/${id}/withdraw`, {}); }
   assign(id: string) { return this.write<Claim>(`/claims/${id}/assign`, {}); }
   submit(input: Submission, idempotencyKey: string) {
     return this.write<Claim>('/claims', input, idempotencyKey);
@@ -102,12 +106,12 @@ export class ClaimsApi {
     return (await this.request(path)).json();
   }
 
-  private async write<T>(path: string, data: unknown, idempotencyKey?: string): Promise<T> {
+  private async write<T>(path: string, data: unknown, idempotencyKey?: string, method = 'POST'): Promise<T> {
     const headers = new Headers({ 'X-Correlation-Id': crypto.randomUUID() });
     if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
     if (!(data instanceof FormData)) headers.set('Content-Type', 'application/json');
     const body = data instanceof FormData ? data : JSON.stringify(data);
-    return (await this.request(path, { method: 'POST', headers, body })).json();
+    return (await this.request(path, { method, headers, body })).json();
   }
 
   private async request(path: string, options: RequestInit = {}) {

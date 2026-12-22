@@ -1,7 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Actor, Claim, ClaimsApi, Detail, Exposure, Market, Outcome, Status, Submission, Workload, markets, people } from './claims-api';
+import { Actor, Amendment, Claim, ClaimsApi, Detail, Exposure, Market, Outcome, Status, Submission, Workload, markets, people } from './claims-api';
 
 const labels: Record<Status, string> = {
   SUBMITTED: 'Submitted',
@@ -9,9 +9,11 @@ const labels: Record<Status, string> = {
   INFO_PROVIDED: 'Information received',
   SETTLED: 'Settled',
   REJECTED: 'Rejected',
+  WITHDRAWN: 'Withdrawn',
 };
 
-const isOpen = (claim: Claim) => claim.status !== 'SETTLED' && claim.status !== 'REJECTED';
+const closed: Status[] = ['SETTLED', 'REJECTED', 'WITHDRAWN'];
+const isOpen = (claim: Claim) => !closed.includes(claim.status);
 
 @Component({
   selector: 'claims-app',
@@ -33,6 +35,7 @@ export class App {
   readonly connectionError = signal('');
   readonly notice = signal('');
   readonly showForm = signal(false);
+  readonly editing = signal(false);
 
   readonly marketCodes = Object.keys(markets) as Market[];
   readonly markets = markets;
@@ -61,6 +64,7 @@ export class App {
   note = '';
   file: File | null = null;
   staffAction: 'INFO' | Outcome = 'INFO';
+  amendment: Amendment = { line: 'MOTOR', estimatedAmount: null, description: '' };
 
   private sequence = 0;
   private refreshing = false;
@@ -143,6 +147,38 @@ export class App {
     });
   }
 
+  isOpen(claim: Claim) {
+    return isOpen(claim);
+  }
+
+  // Mirrors the server rule; the API still enforces it with 409.
+  changeable(claim: Claim) {
+    return !this.staff() && claim.status === 'SUBMITTED' && claim.assigneeRef === null;
+  }
+
+  startEdit(claim: Claim) {
+    this.amendment = { line: claim.line, estimatedAmount: claim.estimatedAmount, description: claim.description };
+    this.editing.set(true);
+  }
+
+  saveEdit(id: string) {
+    const input = { ...this.amendment, description: this.amendment.description.trim() };
+    return this.mutate(api => api.amend(id, input), 'Claim updated.', () => this.editing.set(false));
+  }
+
+  withdraw(id: string) {
+    if (!window.confirm('Withdraw this claim? It will be closed and cannot be reopened.')) return;
+    return this.mutate(api => api.withdraw(id), 'Claim withdrawn.');
+  }
+
+  timelineLabel(event: Detail['timeline'][number]) {
+    switch (event.eventType) {
+      case 'claim.assigned': return 'Picked up by ' + this.name(event.actorRef);
+      case 'claim.amended': return 'Details updated by claimant';
+      default: return labels[event.status];
+    }
+  }
+
   pickUp(id: string) {
     return this.mutate(api => api.assign(id), 'Claim picked up.');
   }
@@ -210,6 +246,7 @@ export class App {
     this.note = '';
     this.file = null;
     this.staffAction = 'INFO';
+    this.editing.set(false);
     this.error.set('');
     this.notice.set('');
   }

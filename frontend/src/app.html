@@ -176,6 +176,36 @@
           }
         </dl>
         <p class="description">{{ item.claim.description }}</p>
+        @if (changeable(item.claim)) {
+          @if (editing()) {
+            <form class="action-form" #amendForm="ngForm" (ngSubmit)="saveEdit(item.claim.id)">
+              <h3>Edit claim</h3>
+              <label>Line of business
+                <select name="line" [(ngModel)]="amendment.line" required>
+                  <option value="MOTOR">Motor</option>
+                  <option value="PROPERTY">Property</option>
+                </select>
+              </label>
+              <label>Estimate ({{ item.claim.currency }})
+                <input name="amount" type="number" min="0.01" step="0.01" [(ngModel)]="amendment.estimatedAmount" required>
+              </label>
+              <label>Description
+                <textarea name="description" [(ngModel)]="amendment.description" rows="3" maxlength="1000" required></textarea>
+              </label>
+              <div class="claim-actions">
+                <button class="primary" type="submit"
+                        [disabled]="busy() || amendForm.invalid || !amendment.description.trim()">Save changes</button>
+                <button type="button" [disabled]="busy()" (click)="editing.set(false)">Cancel</button>
+              </div>
+            </form>
+          } @else {
+            <div class="claim-actions">
+              <button type="button" [disabled]="busy()" (click)="startEdit(item.claim)">Edit claim</button>
+              <button type="button" class="danger" [disabled]="busy()" (click)="withdraw(item.claim.id)">Withdraw claim</button>
+            </div>
+            <p class="muted">You can edit or withdraw until a claims officer picks this claim up.</p>
+          }
+        }
         @if (item.claim.infoRequest; as request) {
           <section class="case-note">
             <h3>{{ item.claim.status === 'INFO_REQUESTED' ? 'Information needed' : 'Last information request' }}</h3>
@@ -192,7 +222,7 @@
           </section>
         }
 
-        @if (staff() && item.claim.status !== 'SETTLED' && item.claim.status !== 'REJECTED') {
+        @if (staff() && isOpen(item.claim)) {
           @if (item.claim.assigneeRef === null) {
             <button class="primary pick-up" type="button" [disabled]="busy()" (click)="pickUp(item.claim.id)">Pick up claim</button>
           } @else if (item.claim.assigneeRef !== actor()) {
@@ -234,7 +264,7 @@
           <ol>
             @for (event of item.timeline; track event.eventId) {
               <li>
-                <strong>{{ event.eventType === 'claim.assigned' ? 'Picked up by ' + name(event.actorRef) : labels[event.status] }}</strong>
+                <strong>{{ timelineLabel(event) }}</strong>
                 <time [attr.datetime]="event.occurredAt">{{ event.occurredAt | date:'medium' }}</time>
               </li>
             }

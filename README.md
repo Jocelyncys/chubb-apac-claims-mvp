@@ -60,7 +60,7 @@ Run `docker compose down` before switching from the full stack to free the ports
 
 1. Start as **APAC officer · Claims staff**. The eight seed claims cover motor and property across Singapore, Malaysia, Australia, Hong Kong, Thailand, and the Philippines. The team table shows open work, claims waiting on the claimant, the oldest open claim, and decisions with average time to decision for both officers. Open liability totals arrive through Kafka and remain in local currency.
 2. Filter the queue to **Unassigned** and pick up a claim. The timeline records who picked it up. Switch to **Singapore officer**: the same claim is read-only for them, and the API returns 409 if they try to act on it.
-3. Switch to **Maya Tan · Claimant** and submit a new claim, or open the seeded Singapore property claim that asks for a plumber's report. The claimant sees only their own claims.
+3. Switch to **Maya Tan · Claimant** and submit a new claim, or open the seeded Singapore property claim that asks for a plumber's report. The claimant sees only their own claims. Until an officer picks a claim up, Maya can **edit** its line, estimate, and description, or **withdraw** it. The exposure total follows the new estimate, and a withdrawn claim leaves it.
 4. As **Claims staff**, open the newly submitted claim and request information. Switch to Maya and send a response, optionally with a PDF or UTF-8 TXT attachment up to 2 MiB.
 5. As staff, settle or reject the claim and record a reason. Switch to Maya to see the decision and status timeline. The exposure projection removes the closed claim from its currency bucket. Alex Lim's seeded claims include both a settlement and a rejection.
 
@@ -82,6 +82,8 @@ Include `X-Demo-Actor: staff-apac`, `staff-sg`, `maya-tan`, or `alex-lim`. Sprin
 | `GET /api/claims` | Staff or claimant, scoped by owner | — |
 | `GET /api/claims/{id}` | Staff or owner | — |
 | `POST /api/claims` | Claimant | JSON `market`, `line` (`MOTOR` or `PROPERTY`), `estimatedAmount`, `description` |
+| `PUT /api/claims/{id}` | Owner, while submitted and unassigned | JSON `line`, `estimatedAmount`, `description` |
+| `POST /api/claims/{id}/withdraw` | Owner, while submitted and unassigned | — |
 | `POST /api/claims/{id}/assign` | Staff | — |
 | `POST /api/claims/{id}/info-request` | Staff | JSON `note` |
 | `POST /api/claims/{id}/info-response` | Owner | Multipart `note` and/or `file` |
@@ -91,6 +93,10 @@ Include `X-Demo-Actor: staff-apac`, `staff-sg`, `maya-tan`, or `alex-lim`. Sprin
 | `GET /api/workload` | Staff | — |
 
 Invalid transitions return HTTP 409. Staff pick up an open, unassigned claim with `assign`; repeating it as the same officer is a no-op, and a claim held by another officer returns 409. Requesting information or deciding on an unassigned claim picks it up implicitly. Only the assignee can act on an assigned claim. Reassignment and release are out of scope.
+
+A claimant can amend or withdraw a claim only while it is `SUBMITTED` and nobody has picked it up; afterwards both return 409. Withdrawal is a closed status, not a delete: insurers keep claim records for audit, regulators, and fraud checks, and the event history stays consistent. The market cannot be amended because it fixes the currency and jurisdiction, so a wrong market means withdraw and re-submit. A retry of the original create after an amendment returns 409.
+
+Input validation: the actor header must name a demo identity (401), the role must match (403), and another claimant's claim returns 404 so its existence is not revealed. Path IDs must be UUIDs (400). JSON bodies bind only their declared fields, so extra fields such as `status` or `assigneeRef` are ignored. Amounts must be at least 0.01 with two decimals, text is required and at most 1,000 characters, and every free-text field rejects control characters other than line breaks and tabs. All SQL is parameterized and Angular escapes rendered text.
 
 `GET /api/workload` returns the unassigned count and, per officer, open claims, claims awaiting information, the oldest open submission, decisions, settlements, and average hours from submission to decision. Open counts read the `claims` table and are current. Decision figures read the Kafka-projected timeline and can briefly lag. Seed decisions happen at startup, so their average is close to zero hours.
 

@@ -9,6 +9,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -29,6 +30,9 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class ClaimsController {
     private static final String ACTOR = "X-Demo-Actor";
+    // Free text may hold line breaks and tabs, but no other control characters (null bytes, terminal escapes).
+    static final String PLAIN_TEXT = "[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*";
+    private static final String PLAIN_TEXT_MESSAGE = "must not contain control characters";
 
     private final ClaimRepository claims;
     private final ClaimService service;
@@ -71,6 +75,20 @@ public class ClaimsController {
                 input.estimatedAmount(), input.description().strip(), correlation, idempotencyKey);
     }
 
+    @PutMapping("/claims/{id}")
+    Claim amend(@PathVariable UUID id, @RequestHeader(name = ACTOR, required = false) String actor,
+                @RequestAttribute(CorrelationFilter.ATTRIBUTE) UUID correlation,
+                @Valid @RequestBody Amendment input) {
+        return service.amend(id, DemoIdentity.from(actor), input.line(), input.estimatedAmount(),
+                input.description().strip(), correlation);
+    }
+
+    @PostMapping("/claims/{id}/withdraw")
+    Claim withdraw(@PathVariable UUID id, @RequestHeader(name = ACTOR, required = false) String actor,
+                   @RequestAttribute(CorrelationFilter.ATTRIBUTE) UUID correlation) {
+        return service.withdraw(id, DemoIdentity.from(actor), correlation);
+    }
+
     @PostMapping("/claims/{id}/assign")
     Claim assign(@PathVariable UUID id, @RequestHeader(name = ACTOR, required = false) String actor,
                  @RequestAttribute(CorrelationFilter.ATTRIBUTE) UUID correlation) {
@@ -94,6 +112,9 @@ public class ClaimsController {
         caller.require(DemoIdentity.Role.CLAIMANT);
         String response = note == null ? "" : note.strip();
         ClaimRepository.Attachment attachment = file == null ? null : ClaimAttachments.read(file);
+        if (!response.matches(PLAIN_TEXT)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Response must not contain control characters");
+        }
         if (response.length() > 1000 || (response.isEmpty() && attachment == null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter up to 1,000 characters or attach a file");
         }
@@ -135,13 +156,18 @@ public class ClaimsController {
 
     public record Submission(@NotNull Claim.Market market, @NotNull Claim.Line line,
                              @NotNull @DecimalMin("0.01") @Digits(integer = 14, fraction = 2) BigDecimal estimatedAmount,
-                             @NotBlank @Size(max = 1000) String description) {}
+                             @NotBlank @Size(max = 1000) @Pattern(regexp = PLAIN_TEXT, message = PLAIN_TEXT_MESSAGE) String description) {}
 
-    public record InfoRequest(@NotBlank @Size(max = 1000) String note) {}
+    // Market is not editable: it fixes currency and jurisdiction, so a wrong market means withdraw and re-submit.
+    public record Amendment(@NotNull Claim.Line line,
+                            @NotNull @DecimalMin("0.01") @Digits(integer = 14, fraction = 2) BigDecimal estimatedAmount,
+                            @NotBlank @Size(max = 1000) @Pattern(regexp = PLAIN_TEXT, message = PLAIN_TEXT_MESSAGE) String description) {}
+
+    public record InfoRequest(@NotBlank @Size(max = 1000) @Pattern(regexp = PLAIN_TEXT, message = PLAIN_TEXT_MESSAGE) String note) {}
 
     public enum Outcome { SETTLED, REJECTED }
 
-    public record Decision(@NotNull Outcome outcome, @NotBlank @Size(max = 1000) String reason) {}
+    public record Decision(@NotNull Outcome outcome, @NotBlank @Size(max = 1000) @Pattern(regexp = PLAIN_TEXT, message = PLAIN_TEXT_MESSAGE) String reason) {}
 
     public record Detail(Claim claim, List<ClaimMessaging.TimelineEntry> timeline) {}
 }

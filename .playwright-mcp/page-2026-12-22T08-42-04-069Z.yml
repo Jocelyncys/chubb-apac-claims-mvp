@@ -1,0 +1,98 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - strong [ref=e6]: CHUBB
+        - generic [ref=e7]: APAC Claims
+      - generic [ref=e8]:
+        - generic [ref=e9]: Demo identity
+        - combobox "Demo identity" [ref=e10] [cursor=pointer]:
+          - option "APAC officer · Claims staff"
+          - option "Singapore officer · Claims staff"
+          - option "Maya Tan · Claimant" [selected]
+          - option "Alex Lim · Claimant"
+  - main [ref=e11]:
+    - generic [ref=e12]:
+      - generic [ref=e13]:
+        - heading "My claims" [level=1] [ref=e152]
+        - paragraph [ref=e15]: Submit a motor or property claim and follow its progress.
+      - button "New claim" [ref=e153] [cursor=pointer]
+    - generic [ref=e77]:
+      - region "Submitted claims" [ref=e154]:
+        - generic [ref=e79]:
+          - heading "Submitted claims" [level=2] [ref=e155]
+          - generic [ref=e81]:
+            - generic [ref=e82]: Filter by status
+            - combobox "Filter by status" [ref=e83] [cursor=pointer]:
+              - option "All statuses" [selected]
+              - option "Open"
+              - option "Closed"
+        - list [ref=e85]:
+          - listitem [ref=e158]:
+            - button "CLM-B166128B Property · Singapore Information requested SGD 12,450.00" [ref=e159] [cursor=pointer]:
+              - generic [ref=e160]:
+                - generic [ref=e161]: CLM-B166128B
+                - generic [ref=e162]: Property · Singapore
+              - generic [ref=e163]:
+                - generic [ref=e164]: Information requested
+                - generic [ref=e165]: SGD 12,450.00
+          - listitem [ref=e166]:
+            - button "CLM-3641E2B0 Motor · Malaysia Submitted MYR 7,200.00" [ref=e167] [cursor=pointer]:
+              - generic [ref=e168]:
+                - generic [ref=e169]: CLM-3641E2B0
+                - generic [ref=e170]: Motor · Malaysia
+              - generic [ref=e171]:
+                - generic [ref=e172]: Submitted
+                - generic [ref=e173]: MYR 7,200.00
+          - listitem [ref=e174]:
+            - button "CLM-E52F0A79 Property · Hong Kong Submitted HKD 18,200.00" [ref=e175] [cursor=pointer]:
+              - generic [ref=e176]:
+                - generic [ref=e177]: CLM-E52F0A79
+                - generic [ref=e178]: Property · Hong Kong
+              - generic [ref=e179]:
+                - generic [ref=e180]: Submitted
+                - generic [ref=e181]: HKD 18,200.00
+          - listitem [ref=e182]:
+            - button "CLM-98B41786 Motor · Thailand Submitted THB 58,700.00" [ref=e183] [cursor=pointer]:
+              - generic [ref=e184]:
+                - generic [ref=e185]: CLM-98B41786
+                - generic [ref=e186]: Motor · Thailand
+              - generic [ref=e187]:
+                - generic [ref=e188]: Submitted
+                - generic [ref=e189]: THB 58,700.00
+      - region "Claim details" [ref=e150]:
+        - generic [ref=e190]:
+          - generic [ref=e191]:
+            - generic [ref=e192]: CLM-E52F0A79
+            - heading "Property claim" [level=2] [ref=e193]
+          - generic [ref=e194]: Submitted
+        - generic [ref=e195]:
+          - generic [ref=e196]:
+            - term [ref=e197]: Market
+            - definition [ref=e198]: Hong Kong
+          - generic [ref=e199]:
+            - term [ref=e200]: Estimate
+            - definition [ref=e201]: HKD 18,200.00
+        - paragraph [ref=e202]: Burst pipe damaged fixtures and cabinets in Kowloon.
+        - generic [ref=e213]:
+          - heading "Edit claim" [level=3] [ref=e214]
+          - generic [ref=e215]:
+            - text: Line of business
+            - combobox "Line of business" [required] [ref=e216] [cursor=pointer]:
+              - option "Motor"
+              - option "Property" [selected]
+          - generic [ref=e217]:
+            - text: Estimate (HKD)
+            - spinbutton "Estimate (HKD)" [required] [ref=e218]: "18200"
+          - generic [ref=e219]:
+            - text: Description
+            - textbox "Description" [required] [ref=e220]: Burst pipe damaged fixtures and cabinets in Kowloon.
+          - generic [ref=e221]:
+            - button "Save changes" [ref=e222] [cursor=pointer]
+            - button "Cancel" [ref=e223] [cursor=pointer]
+        - generic [ref=e207]:
+          - heading "Status timeline" [level=3] [ref=e208]
+          - list [ref=e209]:
+            - listitem [ref=e210]:
+              - strong [ref=e211]: Submitted
+              - time [ref=e212]: Dec 22, 2026, 4:41:24 PM

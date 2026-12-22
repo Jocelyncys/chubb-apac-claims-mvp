@@ -1,0 +1,86 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - strong [ref=e6]: CHUBB
+        - generic [ref=e7]: APAC Claims
+      - generic [ref=e8]:
+        - generic [ref=e9]: Demo identity
+        - combobox "Demo identity" [ref=e10] [cursor=pointer]:
+          - option "APAC officer · Claims staff"
+          - option "Singapore officer · Claims staff"
+          - option "Maya Tan · Claimant" [selected]
+          - option "Alex Lim · Claimant"
+  - main [ref=e11]:
+    - generic [ref=e12]:
+      - generic [ref=e13]:
+        - heading "My claims" [level=1] [ref=e152]
+        - paragraph [ref=e15]: Submit a motor or property claim and follow its progress.
+      - button "New claim" [ref=e153] [cursor=pointer]
+    - generic [ref=e77]:
+      - region "Submitted claims" [ref=e154]:
+        - generic [ref=e79]:
+          - heading "Submitted claims" [level=2] [ref=e155]
+          - generic [ref=e81]:
+            - generic [ref=e82]: Filter by status
+            - combobox "Filter by status" [ref=e83] [cursor=pointer]:
+              - option "All statuses" [selected]
+              - option "Open"
+              - option "Closed"
+        - list [ref=e85]:
+          - listitem [ref=e174]:
+            - button "CLM-E52F0A79 Property · Hong Kong Submitted HKD 16,500.00" [ref=e225] [cursor=pointer]:
+              - generic [ref=e176]:
+                - generic [ref=e177]: CLM-E52F0A79
+                - generic [ref=e178]: Property · Hong Kong
+              - generic [ref=e179]:
+                - generic [ref=e180]: Submitted
+                - generic [ref=e181]: HKD 16,500.00
+          - listitem [ref=e158]:
+            - button "CLM-B166128B Property · Singapore Information requested SGD 12,450.00" [ref=e159] [cursor=pointer]:
+              - generic [ref=e160]:
+                - generic [ref=e161]: CLM-B166128B
+                - generic [ref=e162]: Property · Singapore
+              - generic [ref=e163]:
+                - generic [ref=e164]: Information requested
+                - generic [ref=e165]: SGD 12,450.00
+          - listitem [ref=e166]:
+            - button "CLM-3641E2B0 Motor · Malaysia Submitted MYR 7,200.00" [ref=e167] [cursor=pointer]:
+              - generic [ref=e168]:
+                - generic [ref=e169]: CLM-3641E2B0
+                - generic [ref=e170]: Motor · Malaysia
+              - generic [ref=e171]:
+                - generic [ref=e172]: Submitted
+                - generic [ref=e173]: MYR 7,200.00
+          - listitem [ref=e182]:
+            - button "CLM-98B41786 Motor · Thailand Submitted THB 58,700.00" [active] [ref=e183] [cursor=pointer]:
+              - generic [ref=e184]:
+                - generic [ref=e185]: CLM-98B41786
+                - generic [ref=e186]: Motor · Thailand
+              - generic [ref=e187]:
+                - generic [ref=e188]: Submitted
+                - generic [ref=e189]: THB 58,700.00
+      - region "Claim details" [ref=e150]:
+        - generic [ref=e231]:
+          - generic [ref=e232]:
+            - generic [ref=e233]: CLM-98B41786
+            - heading "Motor claim" [level=2] [ref=e234]
+          - generic [ref=e235]: Submitted
+        - generic [ref=e236]:
+          - generic [ref=e237]:
+            - term [ref=e238]: Market
+            - definition [ref=e239]: Thailand
+          - generic [ref=e240]:
+            - term [ref=e241]: Estimate
+            - definition [ref=e242]: THB 58,700.00
+        - paragraph [ref=e243]: Rear bumper and parking sensor damage after a collision in Bangkok.
+        - generic [ref=e244]:
+          - button "Edit claim" [ref=e245] [cursor=pointer]
+          - button "Withdraw claim" [ref=e246] [cursor=pointer]
+        - paragraph [ref=e247]: You can edit or withdraw until a claims officer picks this claim up.
+        - generic [ref=e248]:
+          - heading "Status timeline" [level=3] [ref=e249]
+          - list [ref=e250]:
+            - listitem [ref=e251]:
+              - strong [ref=e252]: Submitted
+              - time [ref=e253]: Dec 22, 2026, 4:41:24 PM

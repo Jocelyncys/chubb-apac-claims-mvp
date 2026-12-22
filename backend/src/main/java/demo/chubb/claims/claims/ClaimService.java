@@ -37,7 +37,7 @@ class ClaimService {
             claims.insert(claim, idempotencyKey);
         } catch (DuplicateKeyException collision) {
             Claim existing = claims.findByIdempotencyKey(actor.ref(), idempotencyKey).orElseThrow(() -> collision);
-            // The workflow never mutates these submission fields.
+            // A claimant amendment changes these fields, so a retry after it gets 409 rather than a stale copy.
             if (existing.market() != market || existing.line() != line
                     || existing.estimatedAmount().compareTo(amount) != 0 || !existing.description().equals(description)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -47,6 +47,27 @@ class ClaimService {
         }
         messaging.enqueue(ClaimEvent.from(claim, ClaimEvent.SUBMITTED, actor.ref(), correlationId));
         return claim;
+    }
+
+    @Transactional
+    public Claim amend(UUID id, DemoIdentity actor, Claim.Line line, BigDecimal amount, String description,
+                       UUID correlationId) {
+        Claim current = lockChangeableByClaimant(id, actor);
+        claims.amend(id, line, amount.setScale(2), description);
+        claims.updateStatus(id, current.status(), Instant.now());
+        Claim updated = claims.get(id, actor, false);
+        messaging.enqueue(ClaimEvent.from(updated, ClaimEvent.AMENDED, actor.ref(), correlationId));
+        return updated;
+    }
+
+    @Transactional
+    public Claim withdraw(UUID id, DemoIdentity actor, UUID correlationId) {
+        Claim current = lockChangeableByClaimant(id, actor);
+        // Withdrawn, not deleted: the record stays for audit and the exposure projection releases the estimate.
+        claims.updateStatus(id, current.status().transition(ClaimStatus.Action.WITHDRAW), Instant.now());
+        Claim updated = claims.get(id, actor, false);
+        messaging.enqueue(ClaimEvent.from(updated, ClaimEvent.WITHDRAWN, actor.ref(), correlationId));
+        return updated;
     }
 
     @Transactional
@@ -90,11 +111,23 @@ class ClaimService {
                 claims.decide(id, actor.ref(), note);
                 yield ClaimEvent.DECIDED;
             }
+            case WITHDRAW -> throw new IllegalArgumentException("Withdrawal goes through withdraw()");
         };
         claims.updateStatus(id, next, Instant.now());
         Claim updated = claims.get(id, actor, false);
         messaging.enqueue(ClaimEvent.from(updated, eventType, actor.ref(), correlationId));
         return updated;
+    }
+
+    private Claim lockChangeableByClaimant(UUID id, DemoIdentity actor) {
+        actor.require(DemoIdentity.Role.CLAIMANT);
+        Claim current = claims.get(id, actor, true);
+        // Pick-up takes the same row lock, so an officer never reviews details that change underneath them.
+        if (current.status() != ClaimStatus.SUBMITTED || current.assigneeRef() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A claim can only be changed or withdrawn before an officer picks it up");
+        }
+        return current;
     }
 
     private static void requireUnassignedOrOwnedBy(Claim claim, DemoIdentity actor) {

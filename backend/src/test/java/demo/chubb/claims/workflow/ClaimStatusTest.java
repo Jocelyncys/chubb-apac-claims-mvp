@@ -18,7 +18,7 @@ class ClaimStatusTest {
 
     @Test
     void finalStatesRejectEveryAction() {
-        for (ClaimStatus status : new ClaimStatus[] {REJECTED, SETTLED}) {
+        for (ClaimStatus status : new ClaimStatus[] {REJECTED, SETTLED, WITHDRAWN}) {
             for (Action action : Action.values()) {
                 assertThatThrownBy(() -> status.transition(action)).isInstanceOf(ResponseStatusException.class);
             }
@@ -29,5 +29,14 @@ class ClaimStatusTest {
     void staffMustWaitForRequestedInformation() {
         assertThatThrownBy(() -> INFO_REQUESTED.transition(SETTLE)).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> SUBMITTED.transition(PROVIDE_INFO)).isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void claimantCanWithdrawOnlyBeforeReviewStarts() {
+        assertThat(SUBMITTED.transition(WITHDRAW)).isEqualTo(WITHDRAWN);
+        assertThat(WITHDRAWN.isOpen()).isFalse();
+        for (ClaimStatus status : new ClaimStatus[] {INFO_REQUESTED, INFO_PROVIDED}) {
+            assertThatThrownBy(() -> status.transition(WITHDRAW)).isInstanceOf(ResponseStatusException.class);
+        }
     }
 }

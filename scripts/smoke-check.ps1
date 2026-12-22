@@ -35,7 +35,7 @@ do {
         }
 
         $expected = @{}
-        $openClaims = @($claims | Where-Object status -NotIn 'SETTLED', 'REJECTED')
+        $openClaims = @($claims | Where-Object status -NotIn 'SETTLED', 'REJECTED', 'WITHDRAWN')
         foreach ($group in ($openClaims | Group-Object market, currency)) {
             $amount = [decimal]0
             foreach ($claim in $group.Group) { $amount += [decimal]$claim.estimatedAmount }

@@ -352,6 +352,107 @@ class ClaimsIntegrationTest {
                 assertThat(exposure.summary()).noneMatch(row -> row.currency().equals("HKD")));
     }
 
+    @Test
+    void claimantCanAmendOrWithdrawOnlyBeforePickUp() throws Exception {
+        UUID amended = submit("PH", "100.00", UUID.randomUUID());
+        UUID withdrawn = submit("PH", "40.00", UUID.randomUUID());
+        String path = "/api/claims/" + amended;
+        String valid = "{\"line\":\"PROPERTY\",\"estimatedAmount\":250.50,\"description\":\"Hail damage to roof\"";
+
+        // Only line, amount and description bind. Status, market and assignee in the body are ignored.
+        amend(path, "maya-tan", valid + ",\"status\":\"SETTLED\",\"market\":\"SG\",\"assigneeRef\":\"maya-tan\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.line").value("PROPERTY"))
+                .andExpect(jsonPath("$.estimatedAmount").value(250.50))
+                .andExpect(jsonPath("$.description").value("Hail damage to roof"))
+                .andExpect(jsonPath("$.status").value("SUBMITTED"))
+                .andExpect(jsonPath("$.market").value("PH"))
+                .andExpect(jsonPath("$.assigneeRef").isEmpty())
+                .andExpect(jsonPath("$.version").value(2));
+
+        for (String invalid : List.of(
+                "{\"line\":\"PROPERTY\",\"estimatedAmount\":250.50,\"description\":\"Roof\\u0000\"}",
+                "{\"line\":\"PROPERTY\",\"estimatedAmount\":250.50,\"description\":\"Roof \\u001b[2J\"}",
+                "{\"line\":\"PROPERTY\",\"estimatedAmount\":250.50,\"description\":\"   \"}",
+                "{\"line\":\"PROPERTY\",\"estimatedAmount\":250.50,\"description\":\"" + "x".repeat(1001) + "\"}",
+                "{\"line\":\"PROPERTY\",\"estimatedAmount\":0,\"description\":\"Roof\"}",
+                "{\"line\":\"PROPERTY\",\"estimatedAmount\":-5,\"description\":\"Roof\"}",
+                "{\"line\":\"PROPERTY\",\"estimatedAmount\":1.234,\"description\":\"Roof\"}",
+                "{\"line\":\"PROPERTY\",\"estimatedAmount\":\"abc\",\"description\":\"Roof\"}",
+                "{\"line\":\"BOAT\",\"estimatedAmount\":10,\"description\":\"Roof\"}",
+                "{\"estimatedAmount\":10,\"description\":\"Roof\"}",
+                "not json")) {
+            amend(path, "maya-tan", invalid).andExpect(status().isBadRequest());
+        }
+        amend("/api/claims/not-a-uuid", "maya-tan", valid + "}").andExpect(status().isBadRequest());
+        amend(path, "someone-else", valid + "}").andExpect(status().isUnauthorized());
+        amend(path, "staff-apac", valid + "}").andExpect(status().isForbidden());
+        amend(path, "alex-lim", valid + "}").andExpect(status().isNotFound()); // another claimant's claim stays hidden
+        withdraw(path, "staff-apac").andExpect(status().isForbidden());
+        withdraw(path, "alex-lim").andExpect(status().isNotFound());
+
+        assign(path, "staff-apac").andExpect(status().isOk());
+        amend(path, "maya-tan", valid + "}").andExpect(status().isConflict());
+        withdraw(path, "maya-tan").andExpect(status().isConflict());
+
+        String other = "/api/claims/" + withdrawn;
+        withdraw(other, "maya-tan").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("WITHDRAWN")).andExpect(jsonPath("$.version").value(2));
+        withdraw(other, "maya-tan").andExpect(status().isConflict());
+        amend(other, "maya-tan", valid + "}").andExpect(status().isConflict());
+        assign(other, "staff-apac").andExpect(status().isConflict());
+
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() -> {
+            assertThat(messaging.timeline(amended)).extracting(ClaimMessaging.TimelineEntry::eventType)
+                    .containsExactly(ClaimEvent.SUBMITTED, ClaimEvent.AMENDED, ClaimEvent.ASSIGNED);
+            assertThat(messaging.timeline(withdrawn)).extracting(ClaimMessaging.TimelineEntry::eventType)
+                    .containsExactly(ClaimEvent.SUBMITTED, ClaimEvent.WITHDRAWN);
+            // The amended estimate replaces the original, and the withdrawn claim no longer counts.
+            assertThat(exposure.summary()).filteredOn(row -> row.currency().equals("PHP"))
+                    .containsExactly(new ExposureProjection.Exposure("PH", "PHP", 1, new BigDecimal("250.50")));
+        });
+
+        // Other tests assert exact exposure across the shared database, so leave nothing open.
+        mvc.perform(post(path + "/decision").header("X-Demo-Actor", "staff-apac").contentType("application/json")
+                .content("{\"outcome\":\"REJECTED\",\"reason\":\"Test cleanup\"}")).andExpect(status().isOk());
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() ->
+                assertThat(exposure.summary()).noneMatch(row -> row.currency().equals("PHP")));
+    }
+
+    @Test
+    void freeTextRejectsControlCharactersOnEveryEndpoint() throws Exception {
+        mvc.perform(post("/api/claims").header("X-Demo-Actor", "maya-tan").contentType("application/json")
+                        .content("{\"market\":\"PH\",\"line\":\"MOTOR\",\"estimatedAmount\":5,\"description\":\"a\\u0007b\"}"))
+                .andExpect(status().isBadRequest());
+        UUID claim = submit("PH", "5.00", UUID.randomUUID());
+        String path = "/api/claims/" + claim;
+        mvc.perform(post(path + "/info-request").header("X-Demo-Actor", "staff-apac").contentType("application/json")
+                .content("{\"note\":\"Send \\u0000 photos\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post(path + "/decision").header("X-Demo-Actor", "staff-apac").contentType("application/json")
+                .content("{\"outcome\":\"SETTLED\",\"reason\":\"ok\\u001b\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post(path + "/info-request").header("X-Demo-Actor", "staff-apac").contentType("application/json")
+                .content("{\"note\":\"Send\\nphotos\\tplease\"}")).andExpect(status().isOk()); // line breaks and tabs are fine
+        mvc.perform(multipart(path + "/info-response").param("note", "here\0").header("X-Demo-Actor", "maya-tan"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post(path + "/decision").header("X-Demo-Actor", "staff-apac").contentType("application/json")
+                .content("{\"outcome\":\"REJECTED\",\"reason\":\"Test cleanup\"}")).andExpect(status().isConflict());
+        mvc.perform(multipart(path + "/info-response").param("note", "photos attached").header("X-Demo-Actor", "maya-tan"))
+                .andExpect(status().isOk());
+        mvc.perform(post(path + "/decision").header("X-Demo-Actor", "staff-apac").contentType("application/json")
+                .content("{\"outcome\":\"REJECTED\",\"reason\":\"Test cleanup\"}")).andExpect(status().isOk());
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() ->
+                assertThat(exposure.summary()).noneMatch(row -> row.currency().equals("PHP")));
+    }
+
+    private ResultActions amend(String path, String actor, String body) throws Exception {
+        return mvc.perform(put(path).header("X-Demo-Actor", actor).contentType("application/json").content(body));
+    }
+
+    private ResultActions withdraw(String path, String actor) throws Exception {
+        return mvc.perform(post(path + "/withdraw").header("X-Demo-Actor", actor));
+    }
+
     private ResultActions assign(String path, String actor) throws Exception {
         return mvc.perform(post(path + "/assign").header("X-Demo-Actor", actor));
     }

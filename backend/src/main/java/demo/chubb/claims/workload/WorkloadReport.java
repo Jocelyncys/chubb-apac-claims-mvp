@@ -28,7 +28,7 @@ public class WorkloadReport {
                        SUM(CASE WHEN c.status = 'INFO_REQUESTED' THEN 1 ELSE 0 END) AS awaiting_info,
                        MIN(s.occurred_at) AS oldest_submitted
                 FROM claims c LEFT JOIN claim_events s ON s.claim_id = c.id AND s.claim_version = 1
-                WHERE c.status NOT IN ('SETTLED', 'REJECTED')
+                WHERE c.status NOT IN ('SETTLED', 'REJECTED', 'WITHDRAWN')
                 GROUP BY c.assignee_ref
                 """, rs -> {
             open.put(rs.getString("assignee_ref"), new Open(rs.getLong("open_count"), rs.getLong("awaiting_info"),

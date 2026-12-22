@@ -28,11 +28,15 @@ stateDiagram-v2
     INFO_PROVIDED --> SETTLED: Staff settles
     SUBMITTED --> REJECTED: Staff rejects
     INFO_PROVIDED --> REJECTED: Staff rejects
+    SUBMITTED --> WITHDRAWN: Claimant withdraws before pick-up
     SETTLED --> [*]
     REJECTED --> [*]
+    WITHDRAWN --> [*]
 ```
 
 A database row lock serializes competing workflow commands for each claim. Assignment is separate from status: picking up a claim bumps its version and emits `claim.assigned` so the audit records who took it. Once assigned, only that officer can request information or decide.
+
+Before pick-up, the claimant can amend the line, estimate, and description, or withdraw. Both take the same row lock as pick-up, so an officer never reviews details that change underneath them. Withdrawal closes the claim instead of deleting it, keeping the record for audit and letting the projection release the estimate through the normal event path. A hard delete would leave published events and an open exposure row behind.
 
 ## Event contract
 
@@ -42,6 +46,8 @@ Topic `claims.events.v1` has one partition, with the canonical claim UUID string
 | --- | --- |
 | `claim.submitted` | A claimant creates a claim |
 | `claim.assigned` | A staff member picks up an unassigned claim. Status is unchanged and the claim version increases |
+| `claim.amended` | The claimant changes the line, estimate, or description before pick-up. The new estimate replaces the old one in exposure |
+| `claim.withdrawn` | The claimant withdraws before pick-up. Status is `WITHDRAWN` and the estimate leaves open exposure |
 | `claim.info_requested` | Staff requests information |
 | `claim.info_provided` | The claimant responds |
 | `claim.decided` | Staff settles or rejects a claim, as indicated by `status` |

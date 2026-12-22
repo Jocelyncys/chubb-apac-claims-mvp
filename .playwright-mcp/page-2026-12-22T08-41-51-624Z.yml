@@ -1,0 +1,33 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - strong [ref=e6]: CHUBB
+        - generic [ref=e7]: APAC Claims
+      - generic [ref=e8]:
+        - generic [ref=e9]: Demo identity
+        - combobox "Demo identity" [ref=e10] [cursor=pointer]:
+          - option "APAC officer · Claims staff"
+          - option "Singapore officer · Claims staff"
+          - option "Maya Tan · Claimant" [selected]
+          - option "Alex Lim · Claimant"
+  - main [ref=e11]:
+    - generic [ref=e12]:
+      - generic [ref=e13]:
+        - heading "My claims" [level=1] [ref=e152]
+        - paragraph [ref=e15]: Submit a motor or property claim and follow its progress.
+      - button "New claim" [ref=e153] [cursor=pointer]
+    - generic [ref=e77]:
+      - region "Submitted claims" [ref=e154]:
+        - generic [ref=e79]:
+          - heading "Submitted claims" [level=2] [ref=e155]
+          - generic [ref=e81]:
+            - generic [ref=e82]: Filter by status
+            - combobox "Filter by status" [ref=e83] [cursor=pointer]:
+              - option "All statuses" [selected]
+              - option "Open"
+              - option "Closed"
+        - paragraph [ref=e156]: Loading claims…
+        - list
+      - region "Claim details" [ref=e150]:
+        - paragraph [ref=e157]: Loading claim details…

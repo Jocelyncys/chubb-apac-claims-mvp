@@ -83,6 +83,7 @@ small { font-size: .75rem; color: var(--muted); }
 .status[data-status="INFO_PROVIDED"] { background: #dceff3; color: #0a535e; }
 .status[data-status="SETTLED"] { background: #def2e8; color: #23543c; }
 .status[data-status="REJECTED"] { background: #f7e5e9; color: #782e42; }
+.status[data-status="WITHDRAWN"] { background: #ececec; color: #4a4a4a; }
 .queue-empty { padding: 0 1rem 1rem; color: var(--muted); }
 .detail-heading { display: flex; justify-content: space-between; align-items: start; gap: .65rem; }
 .detail-heading h2 { font-size: 1.6rem; margin-top: .18rem; }
@@ -93,6 +94,9 @@ small { font-size: .75rem; color: var(--muted); }
 .case-note { padding: .75rem; background: #fff7e8; border-left: 3px solid #bb7a20; margin-bottom: 1rem; }
 .decision-note { background: #eaf2f8; border-color: #4b7a9a; }
 .case-note p { margin-top: .23rem; white-space: pre-wrap; }
+.claim-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.danger { border-color: #9b3b51; color: #782e42; }
+.danger:hover:not(:disabled) { background: #f7e5e9; }
 .text-button { margin-top: .4rem; color: var(--accent); text-align: left; overflow-wrap: anywhere; }
 .new-claim { margin-bottom: 1rem; }
 form { display: grid; gap: .7rem; }

@@ -1,0 +1,158 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - strong [ref=e6]: CHUBB
+        - generic [ref=e7]: APAC Claims
+      - generic [ref=e8]:
+        - generic [ref=e9]: Demo identity
+        - combobox "Demo identity" [ref=e10] [cursor=pointer]:
+          - option "APAC officer · Claims staff" [selected]
+          - option "Singapore officer · Claims staff"
+          - option "Maya Tan · Claimant"
+          - option "Alex Lim · Claimant"
+  - main [ref=e11]:
+    - generic [ref=e13]:
+      - heading "Claims operations" [level=1] [ref=e14]
+      - paragraph [ref=e15]: Review and resolve motor and property claims across APAC.
+    - region "Queue and liability overview" [ref=e16]:
+      - article [ref=e17]:
+        - heading "Workload" [level=2] [ref=e18]
+        - generic [ref=e19]:
+          - generic [ref=e20]:
+            - term [ref=e21]: Open claims
+            - definition [ref=e22]: —
+          - generic [ref=e23]:
+            - term [ref=e24]: Unassigned
+            - definition [ref=e25]: "4"
+          - generic [ref=e26]:
+            - term [ref=e27]: Assigned to me
+            - definition [ref=e28]: —
+      - article [ref=e29]:
+        - heading "Open liability" [level=2] [ref=e30]
+        - generic [ref=e31]:
+          - generic [ref=e32]:
+            - term [ref=e33]: Australia · 1 open
+            - definition [ref=e34]: AUD 8,350.00
+          - generic [ref=e35]:
+            - term [ref=e36]: Hong Kong · 1 open
+            - definition [ref=e37]: HKD 18,200.00
+          - generic [ref=e38]:
+            - term [ref=e39]: Malaysia · 1 open
+            - definition [ref=e40]: MYR 7,200.00
+          - generic [ref=e41]:
+            - term [ref=e42]: Philippines · 1 open
+            - definition [ref=e43]: PHP 94,500.00
+          - generic [ref=e44]:
+            - term [ref=e45]: Singapore · 1 open
+            - definition [ref=e46]: SGD 12,450.00
+          - generic [ref=e47]:
+            - term [ref=e48]: Thailand · 1 open
+            - definition [ref=e49]: THB 58,700.00
+        - paragraph [ref=e50]: Estimates by local currency · updates automatically
+      - article [ref=e51]:
+        - table "Team workload and performance" [ref=e52]:
+          - caption [ref=e53]: Team workload and performance
+          - rowgroup [ref=e54]:
+            - row [ref=e55]:
+              - columnheader "Officer" [ref=e56]
+              - columnheader "Open" [ref=e57]
+              - columnheader "Waiting" [ref=e58]
+              - columnheader "Oldest open" [ref=e59]
+              - columnheader "Decided" [ref=e60]
+              - columnheader "Avg decision" [ref=e61]
+          - rowgroup [ref=e62]:
+            - row [ref=e63]:
+              - rowheader "APAC officer" [ref=e64]
+              - cell "1" [ref=e65]
+              - cell "1" [ref=e66]
+              - cell "22 Dec" [ref=e67]
+              - cell "1 (1 settled)" [ref=e68]
+              - cell "0.0 h" [ref=e69]
+            - row [ref=e70]:
+              - rowheader "Singapore officer" [ref=e71]
+              - cell "1" [ref=e72]
+              - cell "0" [ref=e73]
+              - cell "22 Dec" [ref=e74]
+              - cell "1 (0 settled)" [ref=e75]
+              - cell "0.0 h" [ref=e76]
+    - generic [ref=e77]:
+      - region "Claim queue" [ref=e78]:
+        - generic [ref=e79]:
+          - heading "Claim queue" [level=2] [ref=e80]
+          - generic [ref=e81]:
+            - generic [ref=e82]: Filter by status
+            - combobox "Filter by status" [ref=e83] [cursor=pointer]:
+              - option "All statuses" [selected]
+              - option "Open"
+              - option "Unassigned"
+              - option "Assigned to me"
+              - option "Closed"
+        - paragraph [ref=e84]: Loading claims…
+        - list [ref=e85]:
+          - listitem [ref=e86]:
+            - button "CLM-B166128B Property · Singapore Information requested SGD 12,450.00" [ref=e87] [cursor=pointer]:
+              - generic [ref=e88]:
+                - generic [ref=e89]: CLM-B166128B
+                - generic [ref=e90]: Property · Singapore
+              - generic [ref=e91]:
+                - generic [ref=e92]: Information requested
+                - generic [ref=e93]: SGD 12,450.00
+          - listitem [ref=e94]:
+            - button "CLM-3641E2B0 Motor · Malaysia Submitted MYR 7,200.00" [ref=e95] [cursor=pointer]:
+              - generic [ref=e96]:
+                - generic [ref=e97]: CLM-3641E2B0
+                - generic [ref=e98]: Motor · Malaysia
+              - generic [ref=e99]:
+                - generic [ref=e100]: Submitted
+                - generic [ref=e101]: MYR 7,200.00
+          - listitem [ref=e102]:
+            - button "CLM-E52F0A79 Property · Hong Kong Submitted HKD 18,200.00" [ref=e103] [cursor=pointer]:
+              - generic [ref=e104]:
+                - generic [ref=e105]: CLM-E52F0A79
+                - generic [ref=e106]: Property · Hong Kong
+              - generic [ref=e107]:
+                - generic [ref=e108]: Submitted
+                - generic [ref=e109]: HKD 18,200.00
+          - listitem [ref=e110]:
+            - button "CLM-98B41786 Motor · Thailand Submitted THB 58,700.00" [ref=e111] [cursor=pointer]:
+              - generic [ref=e112]:
+                - generic [ref=e113]: CLM-98B41786
+                - generic [ref=e114]: Motor · Thailand
+              - generic [ref=e115]:
+                - generic [ref=e116]: Submitted
+                - generic [ref=e117]: THB 58,700.00
+          - listitem [ref=e118]:
+            - button "CLM-19F1D37C Property · Philippines Submitted PHP 94,500.00" [ref=e119] [cursor=pointer]:
+              - generic [ref=e120]:
+                - generic [ref=e121]: CLM-19F1D37C
+                - generic [ref=e122]: Property · Philippines
+              - generic [ref=e123]:
+                - generic [ref=e124]: Submitted
+                - generic [ref=e125]: PHP 94,500.00
+          - listitem [ref=e126]:
+            - button "CLM-E36C247B Property · Australia Submitted AUD 8,350.00" [ref=e127] [cursor=pointer]:
+              - generic [ref=e128]:
+                - generic [ref=e129]: CLM-E36C247B
+                - generic [ref=e130]: Property · Australia
+              - generic [ref=e131]:
+                - generic [ref=e132]: Submitted
+                - generic [ref=e133]: AUD 8,350.00
+          - listitem [ref=e134]:
+            - button "CLM-C3AC8890 Property · Singapore Rejected SGD 2,100.00" [ref=e135] [cursor=pointer]:
+              - generic [ref=e136]:
+                - generic [ref=e137]: CLM-C3AC8890
+                - generic [ref=e138]: Property · Singapore
+              - generic [ref=e139]:
+                - generic [ref=e140]: Rejected
+                - generic [ref=e141]: SGD 2,100.00
+          - listitem [ref=e142]:
+            - button "CLM-05A3BFEB Motor · Australia Settled AUD 4,600.00" [ref=e143] [cursor=pointer]:
+              - generic [ref=e144]:
+                - generic [ref=e145]: CLM-05A3BFEB
+                - generic [ref=e146]: Motor · Australia
+              - generic [ref=e147]:
+                - generic [ref=e148]: Settled
+                - generic [ref=e149]: AUD 4,600.00
+      - region "Claim details" [ref=e150]:
+        - paragraph [ref=e151]: Loading claim details…
