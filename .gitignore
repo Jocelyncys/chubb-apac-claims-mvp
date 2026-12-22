@@ -5,3 +5,12 @@ dist/
 data/
 .local/
 *.log
+
+# Credentials and secrets: never commit
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+.claude/settings.local.json

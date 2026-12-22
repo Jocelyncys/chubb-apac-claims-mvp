@@ -1,0 +1,10 @@
+# Browser verification evidence (snapshots, screenshots, console logs) is committed.
+# Browser auth state and network captures can hold cookies or tokens: never commit them.
+*storage-state*.json
+*storageState*.json
+*auth*.json
+*cookies*
+*.har
+
+# The root .gitignore drops *.log; keep this folder's console logs as evidence.
+!*.log

@@ -1,0 +1,184 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - strong [ref=e6]: CHUBB
+        - generic [ref=e7]: APAC Claims
+      - generic [ref=e8]:
+        - generic [ref=e9]: Demo identity
+        - combobox "Demo identity" [ref=e10] [cursor=pointer]:
+          - option "APAC officer · Claims staff"
+          - option "Singapore officer · Claims staff" [selected]
+          - option "Maya Tan · Claimant"
+          - option "Alex Lim · Claimant"
+  - main [ref=e11]:
+    - generic [ref=e13]:
+      - heading "Claims operations" [level=1] [ref=e14]
+      - paragraph [ref=e15]: Review and resolve motor and property claims across APAC.
+    - region "Queue and liability overview" [ref=e16]:
+      - article [ref=e17]:
+        - heading "Workload" [level=2] [ref=e18]
+        - generic [ref=e19]:
+          - generic [ref=e20]:
+            - term [ref=e21]: Open claims
+            - definition [ref=e22]: "6"
+          - generic [ref=e23]:
+            - term [ref=e24]: Unassigned
+            - definition [ref=e25]: "3"
+          - generic [ref=e26]:
+            - term [ref=e27]: Assigned to me
+            - definition [ref=e28]: "1"
+        - table "Team" [ref=e224]:
+          - caption [ref=e225]: Team
+          - rowgroup [ref=e226]:
+            - row [ref=e227]:
+              - columnheader "Officer" [ref=e228]
+              - columnheader "Open" [ref=e229]
+              - columnheader "Awaiting info" [ref=e230]
+              - columnheader "Oldest open" [ref=e231]
+              - columnheader "Decided" [ref=e232]
+              - columnheader "Avg to decision" [ref=e233]
+          - rowgroup [ref=e234]:
+            - row [ref=e235]:
+              - rowheader "APAC officer" [ref=e236]
+              - cell "2" [ref=e237]
+              - cell "1" [ref=e238]
+              - cell "22 Dec" [ref=e239]
+              - cell "1 (1 settled)" [ref=e240]
+              - cell "0.0 h" [ref=e241]
+            - row [ref=e242]:
+              - rowheader "Singapore officer" [ref=e243]
+              - cell "1" [ref=e244]
+              - cell "0" [ref=e245]
+              - cell "22 Dec" [ref=e246]
+              - cell "1 (0 settled)" [ref=e247]
+              - cell "0.0 h" [ref=e248]
+      - article [ref=e54]:
+        - heading "Open liability" [level=2] [ref=e55]
+        - generic [ref=e249]:
+          - generic [ref=e250]:
+            - term [ref=e251]: Australia · 1 open
+            - definition [ref=e252]: AUD 8,350.00
+          - generic [ref=e253]:
+            - term [ref=e254]: Hong Kong · 1 open
+            - definition [ref=e255]: HKD 18,200.00
+          - generic [ref=e256]:
+            - term [ref=e257]: Malaysia · 1 open
+            - definition [ref=e258]: MYR 7,200.00
+          - generic [ref=e259]:
+            - term [ref=e260]: Philippines · 1 open
+            - definition [ref=e261]: PHP 94,500.00
+          - generic [ref=e262]:
+            - term [ref=e263]: Singapore · 1 open
+            - definition [ref=e264]: SGD 12,450.00
+          - generic [ref=e265]:
+            - term [ref=e266]: Thailand · 1 open
+            - definition [ref=e267]: THB 58,700.00
+        - paragraph [ref=e75]: Estimates by local currency · updates automatically
+    - generic [ref=e76]:
+      - region "Claim queue" [ref=e77]:
+        - generic [ref=e78]:
+          - heading "Claim queue" [level=2] [ref=e79]
+          - generic [ref=e80]:
+            - generic [ref=e81]: Filter by status
+            - combobox "Filter by status" [ref=e82] [cursor=pointer]:
+              - option "All statuses" [selected]
+              - option "Open"
+              - option "Unassigned"
+              - option "Assigned to me"
+              - option "Closed"
+        - list [ref=e84]:
+          - listitem [ref=e268]:
+            - button "CLM-B702B905 Property · Hong Kong Submitted HKD 18,200.00" [active] [ref=e269] [cursor=pointer]:
+              - generic [ref=e270]:
+                - generic [ref=e271]: CLM-B702B905
+                - generic [ref=e272]: Property · Hong Kong
+              - generic [ref=e273]:
+                - generic [ref=e274]: Submitted
+                - generic [ref=e275]: HKD 18,200.00
+          - listitem [ref=e276]:
+            - button "CLM-9A8F1337 Property · Singapore Information requested SGD 12,450.00" [ref=e277] [cursor=pointer]:
+              - generic [ref=e278]:
+                - generic [ref=e279]: CLM-9A8F1337
+                - generic [ref=e280]: Property · Singapore
+              - generic [ref=e281]:
+                - generic [ref=e282]: Information requested
+                - generic [ref=e283]: SGD 12,450.00
+          - listitem [ref=e284]:
+            - button "CLM-65A4DA48 Motor · Malaysia Submitted MYR 7,200.00" [ref=e285] [cursor=pointer]:
+              - generic [ref=e286]:
+                - generic [ref=e287]: CLM-65A4DA48
+                - generic [ref=e288]: Motor · Malaysia
+              - generic [ref=e289]:
+                - generic [ref=e290]: Submitted
+                - generic [ref=e291]: MYR 7,200.00
+          - listitem [ref=e292]:
+            - button "CLM-3FA62642 Motor · Thailand Submitted THB 58,700.00" [ref=e293] [cursor=pointer]:
+              - generic [ref=e294]:
+                - generic [ref=e295]: CLM-3FA62642
+                - generic [ref=e296]: Motor · Thailand
+              - generic [ref=e297]:
+                - generic [ref=e298]: Submitted
+                - generic [ref=e299]: THB 58,700.00
+          - listitem [ref=e300]:
+            - button "CLM-4AE55927 Property · Philippines Submitted PHP 94,500.00" [ref=e301] [cursor=pointer]:
+              - generic [ref=e302]:
+                - generic [ref=e303]: CLM-4AE55927
+                - generic [ref=e304]: Property · Philippines
+              - generic [ref=e305]:
+                - generic [ref=e306]: Submitted
+                - generic [ref=e307]: PHP 94,500.00
+          - listitem [ref=e308]:
+            - button "CLM-4ACB73E5 Property · Australia Submitted AUD 8,350.00" [ref=e309] [cursor=pointer]:
+              - generic [ref=e310]:
+                - generic [ref=e311]: CLM-4ACB73E5
+                - generic [ref=e312]: Property · Australia
+              - generic [ref=e313]:
+                - generic [ref=e314]: Submitted
+                - generic [ref=e315]: AUD 8,350.00
+          - listitem [ref=e316]:
+            - button "CLM-A75FDF4F Property · Singapore Rejected SGD 2,100.00" [ref=e317] [cursor=pointer]:
+              - generic [ref=e318]:
+                - generic [ref=e319]: CLM-A75FDF4F
+                - generic [ref=e320]: Property · Singapore
+              - generic [ref=e321]:
+                - generic [ref=e322]: Rejected
+                - generic [ref=e323]: SGD 2,100.00
+          - listitem [ref=e324]:
+            - button "CLM-0A73A76A Motor · Australia Settled AUD 4,600.00" [ref=e325] [cursor=pointer]:
+              - generic [ref=e326]:
+                - generic [ref=e327]: CLM-0A73A76A
+                - generic [ref=e328]: Motor · Australia
+              - generic [ref=e329]:
+                - generic [ref=e330]: Settled
+                - generic [ref=e331]: AUD 4,600.00
+      - region "Claim details" [ref=e149]:
+        - generic [ref=e332]:
+          - generic [ref=e333]:
+            - generic [ref=e334]: CLM-B702B905
+            - heading "Property claim" [level=2] [ref=e335]
+          - generic [ref=e336]: Submitted
+        - generic [ref=e337]:
+          - generic [ref=e338]:
+            - term [ref=e339]: Market
+            - definition [ref=e340]: Hong Kong
+          - generic [ref=e341]:
+            - term [ref=e342]: Estimate
+            - definition [ref=e343]: HKD 18,200.00
+          - generic [ref=e344]:
+            - term [ref=e345]: Claimant
+            - definition [ref=e346]: Maya Tan
+          - generic [ref=e347]:
+            - term [ref=e348]: Assignee
+            - definition [ref=e349]: APAC officer
+        - paragraph [ref=e350]: Burst pipe damaged fixtures and cabinets in Kowloon.
+        - paragraph [ref=e351]: Assigned to APAC officer. Only they can act on this claim.
+        - generic [ref=e352]:
+          - heading "Status timeline" [level=3] [ref=e353]
+          - list [ref=e354]:
+            - listitem [ref=e355]:
+              - strong [ref=e356]: Submitted
+              - time [ref=e357]: Dec 22, 2026, 2:03:19 PM
+            - listitem [ref=e358]:
+              - strong [ref=e359]: Picked up by APAC officer
+              - time [ref=e360]: Dec 22, 2026, 2:03:45 PM

@@ -1,0 +1,196 @@
+- generic [ref=f2e2]:
+  - banner [ref=f2e3]:
+    - generic [ref=f2e4]:
+      - generic [ref=f2e5]:
+        - strong [ref=f2e6]: CHUBB
+        - generic [ref=f2e7]: APAC Claims
+      - generic [ref=f2e8]:
+        - generic [ref=f2e9]: Demo identity
+        - combobox "Demo identity" [ref=f2e10] [cursor=pointer]:
+          - option "APAC officer · Claims staff" [selected]
+          - option "Singapore officer · Claims staff"
+          - option "Maya Tan · Claimant"
+          - option "Alex Lim · Claimant"
+  - main [ref=f2e11]:
+    - generic [ref=f2e13]:
+      - heading "Claims operations" [level=1] [ref=f2e14]
+      - paragraph [ref=f2e15]: Review and resolve motor and property claims across APAC.
+    - region "Queue and liability overview" [ref=f2e16]:
+      - article [ref=f2e17]:
+        - heading "Workload" [level=2] [ref=f2e18]
+        - generic [ref=f2e19]:
+          - generic [ref=f2e20]:
+            - term [ref=f2e21]: Open claims
+            - definition [ref=f2e22]: "6"
+          - generic [ref=f2e23]:
+            - term [ref=f2e24]: Unassigned
+            - definition [ref=f2e25]: "3"
+          - generic [ref=f2e26]:
+            - term [ref=f2e27]: Assigned to me
+            - definition [ref=f2e28]: "2"
+      - article [ref=f2e29]:
+        - heading "Open liability" [level=2] [ref=f2e30]
+        - generic [ref=f2e31]:
+          - generic [ref=f2e32]:
+            - term [ref=f2e33]: Australia · 1 open
+            - definition [ref=f2e34]: AUD 8,350.00
+          - generic [ref=f2e35]:
+            - term [ref=f2e36]: Hong Kong · 1 open
+            - definition [ref=f2e37]: HKD 18,200.00
+          - generic [ref=f2e38]:
+            - term [ref=f2e39]: Malaysia · 1 open
+            - definition [ref=f2e40]: MYR 7,200.00
+          - generic [ref=f2e41]:
+            - term [ref=f2e42]: Philippines · 1 open
+            - definition [ref=f2e43]: PHP 94,500.00
+          - generic [ref=f2e44]:
+            - term [ref=f2e45]: Singapore · 1 open
+            - definition [ref=f2e46]: SGD 12,450.00
+          - generic [ref=f2e47]:
+            - term [ref=f2e48]: Thailand · 1 open
+            - definition [ref=f2e49]: THB 58,700.00
+        - paragraph [ref=f2e50]: Estimates by local currency · updates automatically
+      - article [ref=f2e51]:
+        - table "Team workload and performance" [ref=f2e52]:
+          - caption [ref=f2e53]: Team workload and performance
+          - rowgroup [ref=f2e54]:
+            - row [ref=f2e55]:
+              - columnheader "Officer" [ref=f2e56]
+              - columnheader "Open" [ref=f2e57]
+              - columnheader "Waiting" [ref=f2e58]
+              - columnheader "Oldest open" [ref=f2e59]
+              - columnheader "Decided" [ref=f2e60]
+              - columnheader "Avg decision" [ref=f2e61]
+          - rowgroup [ref=f2e62]:
+            - row [ref=f2e63]:
+              - rowheader "APAC officer" [ref=f2e64]
+              - cell "2" [ref=f2e65]
+              - cell "1" [ref=f2e66]
+              - cell "22 Dec" [ref=f2e67]
+              - cell "1 (1 settled)" [ref=f2e68]
+              - cell "0.0 h" [ref=f2e69]
+            - row [ref=f2e70]:
+              - rowheader "Singapore officer" [ref=f2e71]
+              - cell "1" [ref=f2e72]
+              - cell "0" [ref=f2e73]
+              - cell "22 Dec" [ref=f2e74]
+              - cell "1 (0 settled)" [ref=f2e75]
+              - cell "0.0 h" [ref=f2e76]
+    - generic [ref=f2e77]:
+      - region "Claim queue" [ref=f2e78]:
+        - generic [ref=f2e79]:
+          - heading "Claim queue" [level=2] [ref=f2e80]
+          - generic [ref=f2e81]:
+            - generic [ref=f2e82]: Filter by status
+            - combobox "Filter by status" [ref=f2e83] [cursor=pointer]:
+              - option "All statuses" [selected]
+              - option "Open"
+              - option "Unassigned"
+              - option "Assigned to me"
+              - option "Closed"
+        - list [ref=f2e84]:
+          - listitem [ref=f2e85]:
+            - button "CLM-B702B905 Property · Hong Kong Submitted HKD 18,200.00" [ref=f2e86] [cursor=pointer]:
+              - generic [ref=f2e87]:
+                - generic [ref=f2e88]: CLM-B702B905
+                - generic [ref=f2e89]: Property · Hong Kong
+              - generic [ref=f2e90]:
+                - generic [ref=f2e91]: Submitted
+                - generic [ref=f2e92]: HKD 18,200.00
+          - listitem [ref=f2e93]:
+            - button "CLM-9A8F1337 Property · Singapore Information requested SGD 12,450.00" [ref=f2e94] [cursor=pointer]:
+              - generic [ref=f2e95]:
+                - generic [ref=f2e96]: CLM-9A8F1337
+                - generic [ref=f2e97]: Property · Singapore
+              - generic [ref=f2e98]:
+                - generic [ref=f2e99]: Information requested
+                - generic [ref=f2e100]: SGD 12,450.00
+          - listitem [ref=f2e101]:
+            - button "CLM-65A4DA48 Motor · Malaysia Submitted MYR 7,200.00" [ref=f2e102] [cursor=pointer]:
+              - generic [ref=f2e103]:
+                - generic [ref=f2e104]: CLM-65A4DA48
+                - generic [ref=f2e105]: Motor · Malaysia
+              - generic [ref=f2e106]:
+                - generic [ref=f2e107]: Submitted
+                - generic [ref=f2e108]: MYR 7,200.00
+          - listitem [ref=f2e109]:
+            - button "CLM-3FA62642 Motor · Thailand Submitted THB 58,700.00" [ref=f2e110] [cursor=pointer]:
+              - generic [ref=f2e111]:
+                - generic [ref=f2e112]: CLM-3FA62642
+                - generic [ref=f2e113]: Motor · Thailand
+              - generic [ref=f2e114]:
+                - generic [ref=f2e115]: Submitted
+                - generic [ref=f2e116]: THB 58,700.00
+          - listitem [ref=f2e117]:
+            - button "CLM-4AE55927 Property · Philippines Submitted PHP 94,500.00" [ref=f2e118] [cursor=pointer]:
+              - generic [ref=f2e119]:
+                - generic [ref=f2e120]: CLM-4AE55927
+                - generic [ref=f2e121]: Property · Philippines
+              - generic [ref=f2e122]:
+                - generic [ref=f2e123]: Submitted
+                - generic [ref=f2e124]: PHP 94,500.00
+          - listitem [ref=f2e125]:
+            - button "CLM-4ACB73E5 Property · Australia Submitted AUD 8,350.00" [ref=f2e126] [cursor=pointer]:
+              - generic [ref=f2e127]:
+                - generic [ref=f2e128]: CLM-4ACB73E5
+                - generic [ref=f2e129]: Property · Australia
+              - generic [ref=f2e130]:
+                - generic [ref=f2e131]: Submitted
+                - generic [ref=f2e132]: AUD 8,350.00
+          - listitem [ref=f2e133]:
+            - button "CLM-A75FDF4F Property · Singapore Rejected SGD 2,100.00" [ref=f2e134] [cursor=pointer]:
+              - generic [ref=f2e135]:
+                - generic [ref=f2e136]: CLM-A75FDF4F
+                - generic [ref=f2e137]: Property · Singapore
+              - generic [ref=f2e138]:
+                - generic [ref=f2e139]: Rejected
+                - generic [ref=f2e140]: SGD 2,100.00
+          - listitem [ref=f2e141]:
+            - button "CLM-0A73A76A Motor · Australia Settled AUD 4,600.00" [ref=f2e142] [cursor=pointer]:
+              - generic [ref=f2e143]:
+                - generic [ref=f2e144]: CLM-0A73A76A
+                - generic [ref=f2e145]: Motor · Australia
+              - generic [ref=f2e146]:
+                - generic [ref=f2e147]: Settled
+                - generic [ref=f2e148]: AUD 4,600.00
+      - region "Claim details" [ref=f2e149]:
+        - generic [ref=f2e150]:
+          - generic [ref=f2e151]:
+            - generic [ref=f2e152]: CLM-B702B905
+            - heading "Property claim" [level=2] [ref=f2e153]
+          - generic [ref=f2e154]: Submitted
+        - generic [ref=f2e155]:
+          - generic [ref=f2e156]:
+            - term [ref=f2e157]: Market
+            - definition [ref=f2e158]: Hong Kong
+          - generic [ref=f2e159]:
+            - term [ref=f2e160]: Estimate
+            - definition [ref=f2e161]: HKD 18,200.00
+          - generic [ref=f2e162]:
+            - term [ref=f2e163]: Claimant
+            - definition [ref=f2e164]: Maya Tan
+          - generic [ref=f2e165]:
+            - term [ref=f2e166]: Assignee
+            - definition [ref=f2e167]: APAC officer
+        - paragraph [ref=f2e168]: Burst pipe damaged fixtures and cabinets in Kowloon.
+        - generic [ref=f2e169]:
+          - heading "Review claim" [level=3] [ref=f2e170]
+          - generic [ref=f2e171]:
+            - text: Action
+            - combobox "Action" [ref=f2e172] [cursor=pointer]:
+              - option "Request information" [selected]
+              - option "Settle claim"
+              - option "Reject claim"
+          - generic [ref=f2e173]:
+            - text: What information is needed?
+            - textbox "What information is needed?" [required] [ref=f2e174]
+          - button "Request information" [disabled] [ref=f2e175]
+        - generic [ref=f2e176]:
+          - heading "Status timeline" [level=3] [ref=f2e177]
+          - list [ref=f2e178]:
+            - listitem [ref=f2e179]:
+              - strong [ref=f2e180]: Submitted
+              - time [ref=f2e181]: Dec 22, 2026, 2:03:19 PM
+            - listitem [ref=f2e182]:
+              - strong [ref=f2e183]: Picked up by APAC officer
+              - time [ref=f2e184]: Dec 22, 2026, 2:03:45 PM

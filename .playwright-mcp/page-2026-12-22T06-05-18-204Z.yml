@@ -1,0 +1,53 @@
+- generic [ref=f1e2]:
+  - banner [ref=f1e3]:
+    - generic [ref=f1e4]:
+      - generic [ref=f1e5]:
+        - strong [ref=f1e6]: CHUBB
+        - generic [ref=f1e7]: APAC Claims
+      - generic [ref=f1e8]:
+        - generic [ref=f1e9]: Demo identity
+        - combobox "Demo identity" [ref=f1e10] [cursor=pointer]:
+          - option "APAC officer · Claims staff" [selected]
+          - option "Singapore officer · Claims staff"
+          - option "Maya Tan · Claimant"
+          - option "Alex Lim · Claimant"
+  - main [ref=f1e11]:
+    - generic [ref=f1e13]:
+      - heading "Claims operations" [level=1] [ref=f1e14]
+      - paragraph [ref=f1e15]: Review and resolve motor and property claims across APAC.
+    - alert [ref=f1e16]:
+      - text: Could not refresh claims. Request failed (502).
+      - button "Retry" [ref=f1e17] [cursor=pointer]
+    - region "Queue and liability overview" [ref=f1e18]:
+      - article [ref=f1e19]:
+        - heading "Workload" [level=2] [ref=f1e20]
+        - generic [ref=f1e21]:
+          - generic [ref=f1e22]:
+            - term [ref=f1e23]: Open claims
+            - definition [ref=f1e24]: "0"
+          - generic [ref=f1e25]:
+            - term [ref=f1e26]: Unassigned
+            - definition [ref=f1e27]: —
+          - generic [ref=f1e28]:
+            - term [ref=f1e29]: Assigned to me
+            - definition [ref=f1e30]: "0"
+      - article [ref=f1e31]:
+        - heading "Open liability" [level=2] [ref=f1e32]
+        - paragraph [ref=f1e33]: No open exposure in the projection yet.
+        - paragraph [ref=f1e34]: Estimates by local currency · updates automatically
+    - generic [ref=f1e35]:
+      - region "Claim queue" [ref=f1e36]:
+        - generic [ref=f1e37]:
+          - heading "Claim queue" [level=2] [ref=f1e38]
+          - generic [ref=f1e39]:
+            - generic [ref=f1e40]: Filter by status
+            - combobox "Filter by status" [ref=f1e41] [cursor=pointer]:
+              - option "All statuses" [selected]
+              - option "Open"
+              - option "Unassigned"
+              - option "Assigned to me"
+              - option "Closed"
+        - paragraph [ref=f1e42]: No claims yet.
+        - list
+      - region "Claim details" [ref=f1e43]:
+        - paragraph [ref=f1e44]: Select a claim to see its details.

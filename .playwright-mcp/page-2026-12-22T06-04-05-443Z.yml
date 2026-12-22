@@ -1,0 +1,50 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - strong [ref=e6]: CHUBB
+        - generic [ref=e7]: APAC Claims
+      - generic [ref=e8]:
+        - generic [ref=e9]: Demo identity
+        - combobox "Demo identity" [ref=e10] [cursor=pointer]:
+          - option "APAC officer · Claims staff"
+          - option "Singapore officer · Claims staff" [selected]
+          - option "Maya Tan · Claimant"
+          - option "Alex Lim · Claimant"
+  - main [ref=e11]:
+    - generic [ref=e13]:
+      - heading "Claims operations" [level=1] [ref=e14]
+      - paragraph [ref=e15]: Review and resolve motor and property claims across APAC.
+    - region "Queue and liability overview" [ref=e16]:
+      - article [ref=e17]:
+        - heading "Workload" [level=2] [ref=e18]
+        - generic [ref=e19]:
+          - generic [ref=e20]:
+            - term [ref=e21]: Open claims
+            - definition [ref=e22]: —
+          - generic [ref=e23]:
+            - term [ref=e24]: Unassigned
+            - definition [ref=e25]: —
+          - generic [ref=e26]:
+            - term [ref=e27]: Assigned to me
+            - definition [ref=e28]: —
+      - article [ref=e54]:
+        - heading "Open liability" [level=2] [ref=e55]
+        - paragraph [ref=e221]: Loading exposure…
+        - paragraph [ref=e75]: Estimates by local currency · updates automatically
+    - generic [ref=e76]:
+      - region "Claim queue" [ref=e77]:
+        - generic [ref=e78]:
+          - heading "Claim queue" [level=2] [ref=e79]
+          - generic [ref=e80]:
+            - generic [ref=e81]: Filter by status
+            - combobox "Filter by status" [ref=e82] [cursor=pointer]:
+              - option "All statuses" [selected]
+              - option "Open"
+              - option "Unassigned"
+              - option "Assigned to me"
+              - option "Closed"
+        - paragraph [ref=e222]: Loading claims…
+        - list
+      - region "Claim details" [ref=e149]:
+        - paragraph [ref=e223]: Loading claim details…
