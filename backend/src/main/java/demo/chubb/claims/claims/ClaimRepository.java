@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -54,13 +55,18 @@ class ClaimRepository {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Claim not found"));
     }
 
-    void insert(Claim claim) {
+    Optional<Claim> findByIdempotencyKey(String claimant, String key) {
+        return db.query(SELECT + " WHERE claimant_ref = ? AND idempotency_key = ?", CLAIM, claimant, key)
+                .stream().findFirst();
+    }
+
+    void insert(Claim claim, String idempotencyKey) {
         db.update("""
                 INSERT INTO claims (id, market, currency, line, status, estimated_amount, claimant_ref,
-                    description, version, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    description, version, updated_at, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, claim.id(), claim.market().name(), claim.currency(), claim.line().name(),
                 claim.status().name(), claim.estimatedAmount(), claim.claimantRef(), claim.description(),
-                claim.version(), timestamp(claim.updatedAt()));
+                claim.version(), timestamp(claim.updatedAt()), idempotencyKey);
     }
 
     void requestInfo(UUID id, String assignee, String note) {

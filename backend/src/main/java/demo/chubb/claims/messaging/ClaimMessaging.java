@@ -31,6 +31,7 @@ import java.util.concurrent.TimeoutException;
 @Component
 public class ClaimMessaging {
     public static final String TOPIC = "claims.events.v1";
+    private static final Logger log = LoggerFactory.getLogger(ClaimMessaging.class);
 
     private final JdbcTemplate db;
     private final ObjectMapper json;
@@ -56,6 +57,14 @@ public class ClaimMessaging {
         boolean seen = Boolean.TRUE.equals(db.queryForObject(
                 "SELECT EXISTS(SELECT 1 FROM claim_events WHERE event_id = ?)", Boolean.class, event.eventId()));
         if (seen) {
+            return;
+        }
+        List<UUID> existing = db.query("""
+                SELECT event_id FROM claim_events WHERE claim_id = ? AND claim_version = ?
+                """, (rs, row) -> rs.getObject(1, UUID.class), event.claimId(), event.claimVersion());
+        if (!existing.isEmpty()) {
+            log.warn("Ignoring event {} for claim {} version {} already recorded as {} correlationId={}",
+                    event.eventId(), event.claimId(), event.claimVersion(), existing.getFirst(), event.correlationId());
             return;
         }
         db.update("""

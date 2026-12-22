@@ -11,9 +11,12 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -32,6 +35,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -124,6 +128,114 @@ class ClaimsIntegrationTest {
     }
 
     @Test
+    void concurrentCreationRetriesShareOneClaimAndEvent() throws Exception {
+        String key = UUID.randomUUID().toString();
+        String submission = """
+                {"market":"AU","line":"MOTOR","estimatedAmount":42,"description":"Hail damage"}
+                """;
+        UUID claim;
+        var start = new CyclicBarrier(2);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<UUID> create = () -> {
+                start.await(10, TimeUnit.SECONDS);
+                var response = postSubmission(key, submission).andExpect(status().isCreated()).andReturn();
+                return UUID.fromString(json.readTree(response.getResponse().getContentAsString()).get("id").asText());
+            };
+            var first = workers.submit(create);
+            var retry = workers.submit(create);
+            claim = first.get(15, TimeUnit.SECONDS);
+            assertThat(retry.get(15, TimeUnit.SECONDS)).isEqualTo(claim);
+        }
+        postSubmission(key, submission.replace("42", "43")).andExpect(status().isConflict());
+        postSubmission("invalid key", submission).andExpect(status().isBadRequest());
+        decision("/api/claims/" + claim, "SETTLED", 200);
+        postSubmission(key, submission.replace("42", "42.00")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(claim.toString()))
+                .andExpect(jsonPath("$.status").value("SETTLED"));
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() -> {
+            assertThat(messaging.timeline(claim)).extracting(ClaimMessaging.TimelineEntry::eventType)
+                    .containsExactly(ClaimEvent.SUBMITTED, ClaimEvent.DECIDED);
+            assertThat(pendingEvents(claim)).isZero();
+        });
+        assertThat(publishedEvents(claim)).extracting(ClaimEvent::eventType)
+                .containsExactly(ClaimEvent.SUBMITTED, ClaimEvent.DECIDED);
+    }
+
+    @Test
+    void conflictingEventForTheSameVersionKeepsTheFirstSnapshot() {
+        UUID claim = UUID.randomUUID();
+        messaging.project(event(claim, 2, ClaimStatus.SETTLED, ClaimEvent.DECIDED));
+        messaging.project(event(claim, 2, ClaimStatus.SUBMITTED, ClaimEvent.SUBMITTED));
+        assertThat(messaging.timeline(claim)).extracting(ClaimMessaging.TimelineEntry::status)
+                .containsExactly(ClaimStatus.SETTLED);
+        assertThat(exposure.summary()).noneMatch(row -> row.currency().equals("THB"));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void validatesAttachmentsAndEchoesCorrelationOnSuccessAndErrors(CapturedOutput logs) throws Exception {
+        UUID claim = submit("AU", "42", UUID.randomUUID());
+        String path = "/api/claims/" + claim;
+        mvc.perform(post(path + "/info-request").header("X-Demo-Actor", "staff-apac")
+                .contentType("application/json").content("{\"note\":\"Upload the quote\"}"))
+                .andExpect(status().isOk());
+
+        UUID correlation = UUID.randomUUID();
+        upload(path, correlation, "../quote.txt", "text/plain", new byte[]{65})
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string("X-Correlation-Id", correlation.toString()));
+        upload(path, correlation, "quote.exe", "text/plain", new byte[]{65})
+                .andExpect(status().isUnsupportedMediaType());
+        upload(path, correlation, "quote.txt", "application/pdf", new byte[]{65})
+                .andExpect(status().isUnsupportedMediaType());
+        upload(path, correlation, "quote.pdf", "application/pdf", new byte[]{65})
+                .andExpect(status().isUnsupportedMediaType());
+        upload(path, correlation, "quote.txt", "text/plain", new byte[]{0})
+                .andExpect(status().isUnsupportedMediaType());
+        upload(path, correlation, "quote.txt", "text/plain", new byte[2 * 1024 * 1024 + 1])
+                .andExpect(status().isPayloadTooLarge());
+
+        byte[] pdf = "%PDF-1.7\n%%EOF\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        upload(path, correlation, "repair quote.PDF", "application/pdf", pdf)
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Correlation-Id", correlation.toString()));
+        mvc.perform(get(path + "/attachment").header("X-Demo-Actor", "alex-lim"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().exists("X-Correlation-Id"));
+        mvc.perform(get(path + "/attachment").header("X-Demo-Actor", "staff-apac")
+                        .header("X-Correlation-Id", correlation))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"repair quote.PDF\""))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Correlation-Id", correlation.toString()))
+                .andExpect(content().contentType("application/octet-stream"))
+                .andExpect(content().bytes(pdf));
+        mvc.perform(get(path).header("X-Demo-Actor", "staff-apac").header("X-Correlation-Id", "invalid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(header().exists("X-Correlation-Id"));
+        assertThat(logs.getOut()).contains("correlationId=" + correlation);
+        decision(path, "SETTLED", 200);
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() -> {
+            var timeline = messaging.timeline(claim);
+            assertThat(timeline).hasSize(4);
+            assertThat(timeline.get(2).correlationId()).isEqualTo(correlation);
+        });
+    }
+
+    private ResultActions upload(String path, UUID correlation, String name, String mediaType, byte[] content)
+            throws Exception {
+        return mvc.perform(multipart(path + "/info-response")
+                .file(new MockMultipartFile("file", name, mediaType, content))
+                .header("X-Demo-Actor", "maya-tan").header("X-Correlation-Id", correlation));
+    }
+
+    private ResultActions postSubmission(String key, String body) throws Exception {
+        return mvc.perform(post("/api/claims").header("X-Demo-Actor", "maya-tan")
+                .header("Idempotency-Key", key).contentType("application/json").content(body));
+    }
+
+    @Test
     void concurrentSettlementAndRejectionEmitOneDecision() throws Exception {
         UUID claim = submit("AU", "100.00", UUID.randomUUID());
         String path = "/api/claims/" + claim;
@@ -155,7 +267,8 @@ class ClaimsIntegrationTest {
             assertThat(messaging.timeline(claim)).hasSize(2);
             assertThat(pendingEvents(claim)).isZero();
         });
-        assertThat(publishedDecisions(claim)).singleElement().satisfies(event -> {
+        assertThat(publishedEvents(claim).stream().filter(event -> ClaimEvent.DECIDED.equals(event.eventType())).toList())
+                .singleElement().satisfies(event -> {
             assertThat(event.status().name()).isEqualTo(winner);
             assertThat(event.claimVersion()).isEqualTo(2);
         });
@@ -201,7 +314,7 @@ class ClaimsIntegrationTest {
         return db.queryForObject("SELECT COUNT(*) FROM claim_outbox WHERE claim_id = ?", Integer.class, claim);
     }
 
-    private List<ClaimEvent> publishedDecisions(UUID claim) throws Exception {
+    private List<ClaimEvent> publishedEvents(UUID claim) throws Exception {
         var properties = KafkaTestUtils.consumerProps("decision-test-" + claim, "false", broker);
         try (var consumer = new KafkaConsumer<>(properties, new StringDeserializer(), new StringDeserializer())) {
             var partition = new TopicPartition(ClaimMessaging.TOPIC, 0);
@@ -209,16 +322,13 @@ class ClaimsIntegrationTest {
             consumer.assign(partitions);
             consumer.seekToBeginning(partitions);
             int records = Math.toIntExact(consumer.endOffsets(partitions).get(partition) - consumer.position(partition));
-            List<ClaimEvent> decisions = new ArrayList<>();
+            List<ClaimEvent> events = new ArrayList<>();
             for (var record : KafkaTestUtils.getRecords(consumer, Duration.ofSeconds(10), records)) {
                 if (record.key().equals(claim.toString())) {
-                    ClaimEvent event = json.readValue(record.value(), ClaimEvent.class);
-                    if (ClaimEvent.DECIDED.equals(event.eventType())) {
-                        decisions.add(event);
-                    }
+                    events.add(json.readValue(record.value(), ClaimEvent.class));
                 }
             }
-            return decisions;
+            return events;
         }
     }
 

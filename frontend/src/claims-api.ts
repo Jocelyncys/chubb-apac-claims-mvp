@@ -54,7 +54,9 @@ export class ClaimsApi {
   list() { return this.read<Claim[]>('/claims'); }
   detail(id: string) { return this.read<Detail>(`/claims/${id}`); }
   exposure() { return this.read<Exposure[]>('/exposure'); }
-  submit(input: Submission) { return this.write<Claim>('/claims', input); }
+  submit(input: Submission, idempotencyKey: string) {
+    return this.write<Claim>('/claims', input, idempotencyKey);
+  }
   requestInfo(id: string, note: string) { return this.write<Claim>(`/claims/${id}/info-request`, { note }); }
   decide(id: string, outcome: Outcome, reason: string) {
     return this.write<Claim>(`/claims/${id}/decision`, { outcome, reason });
@@ -75,8 +77,9 @@ export class ClaimsApi {
     return (await this.request(path)).json();
   }
 
-  private async write<T>(path: string, data: unknown): Promise<T> {
+  private async write<T>(path: string, data: unknown, idempotencyKey?: string): Promise<T> {
     const headers = new Headers({ 'X-Correlation-Id': crypto.randomUUID() });
+    if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
     if (!(data instanceof FormData)) headers.set('Content-Type', 'application/json');
     const body = data instanceof FormData ? data : JSON.stringify(data);
     return (await this.request(path, { method: 'POST', headers, body })).json();
@@ -89,7 +92,7 @@ export class ClaimsApi {
       signal: AbortSignal.timeout(10_000) });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      throw new Error(body?.message ?? `Request failed (${response.status}).`);
+      throw new Error(body?.detail ?? body?.message ?? `Request failed (${response.status}).`);
     }
     return response;
   }

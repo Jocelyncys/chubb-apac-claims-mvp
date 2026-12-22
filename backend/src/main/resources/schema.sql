@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS claims (
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(128);
+CREATE UNIQUE INDEX IF NOT EXISTS claims_owner_idempotency ON claims (claimant_ref, idempotency_key);
+
 CREATE TABLE IF NOT EXISTS claim_outbox (
   sequence_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   claim_id UUID NOT NULL,

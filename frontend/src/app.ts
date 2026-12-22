@@ -50,6 +50,7 @@ export class App {
   });
 
   draft: Submission = { market: 'SG', line: 'MOTOR', estimatedAmount: null, description: '' };
+  private pendingSubmission: { payload: string; key: string } | null = null;
   note = '';
   file: File | null = null;
   staffAction: 'INFO' | Outcome = 'INFO';
@@ -77,6 +78,7 @@ export class App {
     this.connectionError.set('');
     this.showForm.set(false);
     this.draft = { market: 'SG', line: 'MOTOR', estimatedAmount: null, description: '' };
+    this.pendingSubmission = null;
     this.resetAction();
     void this.refresh();
   }
@@ -115,7 +117,15 @@ export class App {
   }
 
   async submit() {
-    await this.mutate(api => api.submit(this.draft), 'Claim submitted.', () => {
+    if (this.busy()) return;
+    const input = { ...this.draft, description: this.draft.description.trim() };
+    const payload = JSON.stringify(input);
+    if (this.pendingSubmission?.payload !== payload) {
+      this.pendingSubmission = { payload, key: crypto.randomUUID() };
+    }
+    const { key } = this.pendingSubmission;
+    await this.mutate(api => api.submit(input, key), 'Claim submitted.', () => {
+      this.pendingSubmission = null;
       this.draft = { ...this.draft, estimatedAmount: null, description: '' };
       this.showForm.set(false);
       this.filter.set('ALL');

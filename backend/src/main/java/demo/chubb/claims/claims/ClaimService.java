@@ -3,8 +3,11 @@ package demo.chubb.claims.claims;
 import demo.chubb.claims.messaging.ClaimEvent;
 import demo.chubb.claims.messaging.ClaimMessaging;
 import demo.chubb.claims.workflow.ClaimStatus;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -22,11 +25,26 @@ class ClaimService {
 
     @Transactional
     public Claim submit(DemoIdentity actor, Claim.Market market, Claim.Line line, BigDecimal amount,
-                        String description, UUID correlationId) {
+                        String description, UUID correlationId, String idempotencyKey) {
         actor.require(DemoIdentity.Role.CLAIMANT);
+        if (idempotencyKey != null && !idempotencyKey.matches("[A-Za-z0-9._-]{1,128}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Idempotency-Key must be 1–128 ASCII letters, digits, dots, underscores or hyphens");
+        }
         Claim claim = new Claim(UUID.randomUUID(), market, market.currency(), line, ClaimStatus.SUBMITTED,
                 amount.setScale(2), actor.ref(), null, description, null, null, null, null, 1, Instant.now());
-        claims.insert(claim);
+        try {
+            claims.insert(claim, idempotencyKey);
+        } catch (DuplicateKeyException collision) {
+            Claim existing = claims.findByIdempotencyKey(actor.ref(), idempotencyKey).orElseThrow(() -> collision);
+            // The workflow never mutates these submission fields.
+            if (existing.market() != market || existing.line() != line
+                    || existing.estimatedAmount().compareTo(amount) != 0 || !existing.description().equals(description)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Idempotency-Key was already used with different claim details");
+            }
+            return existing;
+        }
         messaging.enqueue(ClaimEvent.from(claim, ClaimEvent.SUBMITTED, actor.ref(), correlationId));
         return claim;
     }

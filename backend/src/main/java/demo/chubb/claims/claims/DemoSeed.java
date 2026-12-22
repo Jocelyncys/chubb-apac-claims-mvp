@@ -51,6 +51,6 @@ class DemoSeed implements ApplicationRunner {
     }
 
     private Claim seed(DemoIdentity owner, Claim.Market market, Claim.Line line, String amount, String description) {
-        return service.submit(owner, market, line, new BigDecimal(amount), description, UUID.randomUUID());
+        return service.submit(owner, market, line, new BigDecimal(amount), description, UUID.randomUUID(), null);
     }
 }

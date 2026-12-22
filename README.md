@@ -11,13 +11,25 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Open [http://localhost:4200](http://localhost:4200). If the app is still starting, check `docker compose logs backend kafka`. The API is at `http://localhost:18080/api`, and Kafka listens on `localhost:9092`. All three published ports are loopback-only. Set `CLAIMS_WEB_PORT` or `CLAIMS_API_PORT` to change a published app port.
+Open [http://localhost:4200](http://localhost:4200). If the app is still starting, check `docker compose logs backend kafka`. The API is at `http://localhost:18080/api`, and Kafka listens on `localhost:9092`. All three published ports are loopback-only. Set `CLAIMS_WEB_PORT`, `CLAIMS_API_PORT`, or `CLAIMS_KAFKA_PORT` to change a published port.
 
 ```sh
 docker compose down
 ```
 
-Compose keeps the database and Kafka volumes across restarts. To remove the extra synthetic settled claim from the walkthrough and restore the eight seed claims, run the following from the repository root. **This deletes both project volumes and all locally created claims, attachments, and Kafka history.**
+### Reset and smoke check
+
+Compose keeps the database and Kafka volumes across restarts. Preview the reset in PowerShell from the repository root, then pass `-Apply` to clear walkthrough data and restart with eight fresh seed claims. The reset targets the named Compose project and deletes its two volumes, including all locally created claims, attachments, and Kafka history.
+
+```powershell
+.\scripts\reset-demo.ps1
+.\scripts\reset-demo.ps1 -Apply
+.\scripts\smoke-check.ps1
+```
+
+The reset defaults to `chubb-apac-claims-mvp`. For a separate demo stack, pass its explicit project name with `-ProjectName`. Additional names must start with `chubb-apac-claims-mvp-`. The smoke check is read-only. It waits for the API, verifies correlation ID echo and a Kafka decision timeline, and compares open counts and amounts by market and currency with the staff queue. Run it when the queue is idle and pass `-BaseUrl` for a different web port.
+
+The equivalent destructive reset for the current Compose project is:
 
 ```sh
 docker compose down -v
@@ -48,7 +60,7 @@ Run `docker compose down` before switching from the full stack to free the ports
 
 1. Start in **Claims staff**. The eight seed claims cover motor and property across Singapore, Malaysia, Australia, Hong Kong, Thailand, and the Philippines. Workload reflects the live queue. Open liability totals arrive through Kafka and remain in local currency.
 2. Switch to **Maya Tan · Claimant** and submit a new claim, or open the seeded Singapore property claim that asks for a plumber's report. The claimant sees only their own claims.
-3. As **Claims staff**, open the newly submitted claim and request information. Switch to Maya and send a response, optionally with a PDF or TXT attachment up to 2 MB.
+3. As **Claims staff**, open the newly submitted claim and request information. Switch to Maya and send a response, optionally with a PDF or UTF-8 TXT attachment up to 2 MiB.
 4. As staff, settle or reject the claim and record a reason. Switch to Maya to see the decision and status timeline. The exposure projection removes the closed claim from its currency bucket. Alex Lim's seeded claims include both a settlement and a rejection.
 
 ## Architecture
@@ -61,7 +73,7 @@ A claim is open while submitted, awaiting information, or awaiting review of a r
 
 ### REST endpoints
 
-Include `X-Demo-Actor: staff-apac`, `maya-tan`, or `alex-lim`. Commands accept an optional UUID in `X-Correlation-Id`, which is generated if omitted and carried through Kafka to the audit timeline.
+Include `X-Demo-Actor: staff-apac`, `maya-tan`, or `alex-lim`. Spring echoes a supplied UUID in `X-Correlation-Id` or generates one, including on errors handled by the API. A malformed ID returns 400 with a generated correlation ID. The backend logs the ID and carries it through Kafka for successful mutations. The proxy can reject oversized requests before they reach Spring.
 
 | Method and route | Who can use it | Body |
 | --- | --- | --- |
@@ -76,6 +88,10 @@ Include `X-Demo-Actor: staff-apac`, `maya-tan`, or `alex-lim`. Commands accept a
 | `GET /api/exposure` | Staff | — |
 
 Invalid transitions return HTTP 409. The staff actor becomes the assignee when requesting information or recording a decision.
+
+For claim creation, send an `Idempotency-Key` of 1 to 128 ASCII letters, digits, dots, underscores, or hyphens. Retrying the same claim data with the same key and claimant returns HTTP 201 with the existing claim's latest state. Using the key for different data returns 409. The key is retained for the life of the claim. Clients that omit it create a new claim on each successful request. The Angular form keeps its key for retries of the same draft in the current session.
+
+Attachment uploads return 400 for unsafe filenames or empty files, 413 above the size limit, and 415 for unsupported extensions, incompatible media types, or invalid PDF headers or UTF-8 text. Authorized downloads use a safe basename and are served as attachments with sniffing and caching disabled. The checks validate format and size. Document scanning is outside the demo.
 
 ## Tests
 
