@@ -58,10 +58,11 @@ Run `docker compose down` before switching from the full stack to free the ports
 
 ## Walkthrough
 
-1. Start in **Claims staff**. The eight seed claims cover motor and property across Singapore, Malaysia, Australia, Hong Kong, Thailand, and the Philippines. Workload reflects the live queue. Open liability totals arrive through Kafka and remain in local currency.
-2. Switch to **Maya Tan · Claimant** and submit a new claim, or open the seeded Singapore property claim that asks for a plumber's report. The claimant sees only their own claims.
-3. As **Claims staff**, open the newly submitted claim and request information. Switch to Maya and send a response, optionally with a PDF or UTF-8 TXT attachment up to 2 MiB.
-4. As staff, settle or reject the claim and record a reason. Switch to Maya to see the decision and status timeline. The exposure projection removes the closed claim from its currency bucket. Alex Lim's seeded claims include both a settlement and a rejection.
+1. Start as **APAC officer · Claims staff**. The eight seed claims cover motor and property across Singapore, Malaysia, Australia, Hong Kong, Thailand, and the Philippines. The team table shows open work, claims waiting on the claimant, the oldest open claim, and decisions with average time to decision for both officers. Open liability totals arrive through Kafka and remain in local currency.
+2. Filter the queue to **Unassigned** and pick up a claim. The timeline records who picked it up. Switch to **Singapore officer**: the same claim is read-only for them, and the API returns 409 if they try to act on it.
+3. Switch to **Maya Tan · Claimant** and submit a new claim, or open the seeded Singapore property claim that asks for a plumber's report. The claimant sees only their own claims.
+4. As **Claims staff**, open the newly submitted claim and request information. Switch to Maya and send a response, optionally with a PDF or UTF-8 TXT attachment up to 2 MiB.
+5. As staff, settle or reject the claim and record a reason. Switch to Maya to see the decision and status timeline. The exposure projection removes the closed claim from its currency bucket. Alex Lim's seeded claims include both a settlement and a rejection.
 
 ## Architecture
 
@@ -73,7 +74,7 @@ A claim is open while submitted, awaiting information, or awaiting review of a r
 
 ### REST endpoints
 
-Include `X-Demo-Actor: staff-apac`, `maya-tan`, or `alex-lim`. Spring echoes a supplied UUID in `X-Correlation-Id` or generates one, including on errors handled by the API. A malformed ID returns 400 with a generated correlation ID. The backend logs the ID and carries it through Kafka for successful mutations. The proxy can reject oversized requests before they reach Spring.
+Include `X-Demo-Actor: staff-apac`, `staff-sg`, `maya-tan`, or `alex-lim`. Spring echoes a supplied UUID in `X-Correlation-Id` or generates one, including on errors handled by the API. A malformed ID returns 400 with a generated correlation ID. The backend logs the ID and carries it through Kafka for successful mutations. The proxy can reject oversized requests before they reach Spring.
 
 | Method and route | Who can use it | Body |
 | --- | --- | --- |
@@ -81,13 +82,17 @@ Include `X-Demo-Actor: staff-apac`, `maya-tan`, or `alex-lim`. Spring echoes a s
 | `GET /api/claims` | Staff or claimant, scoped by owner | — |
 | `GET /api/claims/{id}` | Staff or owner | — |
 | `POST /api/claims` | Claimant | JSON `market`, `line` (`MOTOR` or `PROPERTY`), `estimatedAmount`, `description` |
+| `POST /api/claims/{id}/assign` | Staff | — |
 | `POST /api/claims/{id}/info-request` | Staff | JSON `note` |
 | `POST /api/claims/{id}/info-response` | Owner | Multipart `note` and/or `file` |
 | `GET /api/claims/{id}/attachment` | Staff or owner | — |
 | `POST /api/claims/{id}/decision` | Staff | JSON `outcome` (`SETTLED` or `REJECTED`) and `reason` |
 | `GET /api/exposure` | Staff | — |
+| `GET /api/workload` | Staff | — |
 
-Invalid transitions return HTTP 409. The staff actor becomes the assignee when requesting information or recording a decision.
+Invalid transitions return HTTP 409. Staff pick up an open, unassigned claim with `assign`; repeating it as the same officer is a no-op, and a claim held by another officer returns 409. Requesting information or deciding on an unassigned claim picks it up implicitly. Only the assignee can act on an assigned claim. Reassignment and release are out of scope.
+
+`GET /api/workload` returns the unassigned count and, per officer, open claims, claims awaiting information, the oldest open submission, decisions, settlements, and average hours from submission to decision. Open counts read the `claims` table and are current. Decision figures read the Kafka-projected timeline and can briefly lag. Seed decisions happen at startup, so their average is close to zero hours.
 
 For claim creation, send an `Idempotency-Key` of 1 to 128 ASCII letters, digits, dots, underscores, or hyphens. Retrying the same claim data with the same key and claimant returns HTTP 201 with the existing claim's latest state. Using the key for different data returns 409. The key is retained for the life of the claim. Clients that omit it create a new claim on each successful request. The Angular form keeps its key for retries of the same draft in the current session.
 
@@ -106,5 +111,5 @@ The integration suite starts an embedded Kafka broker and in-memory H2. It exerc
 
 - Real authentication, staff provisioning, market entitlements, and SSO. Demo identities are selectable by request header.
 - Real policy lookup, fraud checks, payment execution, notifications, and FX conversion.
-- Multi-staff assignment, pagination, document scanning, and retention. Each claim stores only its latest information request, response, and attachment. The timeline retains transition metadata.
+- Reassignment, release, team or market queues, SLA targets, pagination, document scanning, and retention. Each claim stores only its latest information request, response, and attachment. The timeline retains transition metadata.
 - Horizontal scaling, broker redundancy, schema registry, dead-letter handling, migrations, and administrative replay tooling. Use synthetic data in this single-instance demo.

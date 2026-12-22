@@ -12,6 +12,7 @@ The sprint needs one visible transaction path across both roles, durable local s
 | `workflow` | Permitted transitions and open or closed status |
 | `messaging` | Transactional outbox, Kafka publisher and listener, and append-only timeline metadata |
 | `exposure` | Latest claim snapshot and liability counts and sums per market and currency |
+| `workload` | Open work per officer from the claims table, and decision counts and cycle time from the projected timeline |
 
 REST serves commands and authoritative claim reads. Kafka distributes committed transition snapshots to update the audit and exposure read models. One deployment keeps state validation and outbox writes in the same transaction and avoids service-to-service workflow calls.
 
@@ -31,7 +32,7 @@ stateDiagram-v2
     REJECTED --> [*]
 ```
 
-A database row lock serializes competing workflow commands for each claim.
+A database row lock serializes competing workflow commands for each claim. Assignment is separate from status: picking up a claim bumps its version and emits `claim.assigned` so the audit records who took it. Once assigned, only that officer can request information or decide.
 
 ## Event contract
 
@@ -40,6 +41,7 @@ Topic `claims.events.v1` has one partition, with the canonical claim UUID string
 | eventType | Emitted when |
 | --- | --- |
 | `claim.submitted` | A claimant creates a claim |
+| `claim.assigned` | A staff member picks up an unassigned claim. Status is unchanged and the claim version increases |
 | `claim.info_requested` | Staff requests information |
 | `claim.info_provided` | The claimant responds |
 | `claim.decided` | Staff settles or rejects a claim, as indicated by `status` |
