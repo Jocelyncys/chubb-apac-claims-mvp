@@ -11,6 +11,32 @@
 
 The audit covered the motor and property claims workflow from submission through decision. It used the existing deployment and test reports. The audit itself made no changes to the application or its data and did not rerun Maven, rebuild the stack, or reset the volumes. Runtime values below describe the snapshot. A fresh installation has eight claims.
 
+## Current status (re-checked at `33160b0`)
+
+The sections below record the original audit of `828bb35` and are kept unchanged as evidence. This table shows where each finding stands now.
+
+| Priority | Original finding | Status | Resolution |
+| --- | --- | --- | --- |
+| P1 | No concurrent decision test | **Fixed** | `concurrentSettlementAndRejectionEmitOneDecision` races settle and reject over HTTP: one 200, one 409, one decision event. `8425bcb` |
+| P1 if required | No separate settlement and payment totals | **Out of scope by decision** | The brief asks for open liability exposure. Settled and paid totals and a payment ledger are documented as cut in [README.md](README.md) and [ADR.md](ADR.md). `8425bcb` |
+| P2 | No forced outbox rollback test | **Fixed** | `outboxInsertFailureRollsBackDecision` forces a real H2 insert failure and checks the claim is unchanged. `8425bcb` |
+| P2 | No committed browser walkthrough | **Partly fixed** | Playwright snapshots, screenshots, and console logs from the pick-up verification are committed in [.playwright-mcp/](.playwright-mcp). There is no replayable browser script. [smoke-check.ps1](scripts/smoke-check.ps1) covers API, timeline, and exposure. `33160b0`, `9509e95` |
+| P2 | Limited journal detail on challenged AI suggestions | **Fixed** | [AI_JOURNAL.md](AI_JOURNAL.md) is now a session log with prompts, accepted, challenged, and overridden items. |
+| P3 | Branch name absent from setup docs | **Fixed** | [README.md](README.md) names `claims-mvp` and `compose.yaml`. `8425bcb` |
+| P3 | Nine claims in the existing deployment | **Fixed** | `scripts/reset-demo.ps1 -Apply` restores the eight seeded claims. `9509e95` |
+
+**Added since the audit:**
+- `Idempotency-Key` on claim creation, with a database unique index.
+- Checks on attachment bytes and size.
+- Correlation IDs on responses and logs.
+- Staff pick-up with an assignee guard.
+- A team workload endpoint.
+- Commits: `9509e95`, `f91118f`.
+
+**Tests now:** 11 pass, 0 fail. That is 8 integration tests and 3 unit tests, run with Maven on Java 21.
+
+**Still open:** the projection assumes a single consumer worker. There is no OpenAPI contract. One Angular component serves both roles.
+
 ## Executive summary
 
 | Area | Verdict | Finding |

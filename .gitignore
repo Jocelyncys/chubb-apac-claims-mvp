@@ -14,3 +14,6 @@ data/
 *.p12
 *.pfx
 .claude/settings.local.json
+
+# Local scratch copies
+AI_JOURNAL2.md
