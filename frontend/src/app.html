@@ -1,0 +1,213 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><strong>CHUBB</strong><span>APAC Claims</span></div>
+    <label class="identity">
+      <span>Demo identity</span>
+      <select aria-label="Demo identity" [ngModel]="actor()" (ngModelChange)="switchActor($event)" [disabled]="busy()">
+        <option value="staff-apac">Claims staff</option>
+        <option value="maya-tan">Maya Tan · Claimant</option>
+        <option value="alex-lim">Alex Lim · Claimant</option>
+      </select>
+    </label>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="workspace-heading">
+    <div>
+      <h1>{{ staff() ? 'Claims operations' : 'My claims' }}</h1>
+      <p>{{ staff() ? 'Review and resolve motor and property claims across APAC.' : 'Submit a motor or property claim and follow its progress.' }}</p>
+    </div>
+    @if (!staff()) {
+      <button class="primary" type="button" (click)="showForm.set(!showForm())" [disabled]="busy()">
+        {{ showForm() ? 'Close form' : 'New claim' }}
+      </button>
+    }
+  </section>
+
+  @if (connectionError()) {
+    <div class="feedback error" role="alert">Could not refresh claims. {{ connectionError() }}
+      <button type="button" (click)="refresh()" [disabled]="busy()">Retry</button>
+    </div>
+  }
+  @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="feedback success" role="status">{{ notice() }}</p> }
+
+  @if (staff()) {
+    <section class="overview" aria-label="Queue and liability overview">
+      <article class="metric-panel">
+        <h2>Workload</h2>
+        <dl class="metrics">
+          <div><dt>Open claims</dt><dd>{{ loading() ? '—' : openCount() }}</dd></div>
+          <div><dt>Awaiting information</dt><dd>{{ loading() ? '—' : waitingCount() }}</dd></div>
+          <div><dt>Assigned to me</dt><dd>{{ loading() ? '—' : assignedCount() }}</dd></div>
+        </dl>
+      </article>
+      <article class="risk-panel">
+        <h2>Open liability</h2>
+        @if (!exposure().length) {
+          <p class="muted">{{ loading() ? 'Loading exposure…' : 'No open exposure in the projection yet.' }}</p>
+        } @else {
+          <dl class="risk-totals">
+            @for (row of exposure(); track row.market + row.currency) {
+              <div>
+                <dt>{{ markets[row.market].name }} <small>· {{ row.openCount }} open</small></dt>
+                <dd>{{ row.currency }} {{ row.amount | number:'1.2-2' }}</dd>
+              </div>
+            }
+          </dl>
+        }
+        <p class="projection-note">Estimates by local currency · updates automatically</p>
+      </article>
+    </section>
+  }
+
+  @if (showForm() && !staff()) {
+    <section class="panel new-claim">
+      <h2>New claim</h2>
+      <form #submission="ngForm" (ngSubmit)="submit()">
+        <div class="form-grid">
+          <label>Market
+            <select name="market" [(ngModel)]="draft.market" required>
+              @for (code of marketCodes; track code) { <option [value]="code">{{ markets[code].name }}</option> }
+            </select>
+          </label>
+          <label>Line
+            <select name="line" [(ngModel)]="draft.line" required>
+              <option value="MOTOR">Motor</option>
+              <option value="PROPERTY">Property</option>
+            </select>
+          </label>
+          <label>Estimated amount ({{ markets[draft.market].currency }})
+            <input name="amount" type="number" min="0.01" max="99999999999999.99" step="0.01"
+              [(ngModel)]="draft.estimatedAmount" required>
+          </label>
+        </div>
+        <label>What happened?
+          <textarea name="description" [(ngModel)]="draft.description" rows="3" maxlength="1000" required></textarea>
+        </label>
+        <button class="primary" type="submit" [disabled]="busy() || submission.invalid || !draft.description.trim()">
+          Submit claim
+        </button>
+      </form>
+    </section>
+  }
+
+  <div class="claim-layout">
+    <section class="panel queue" aria-labelledby="queue-title">
+      <div class="queue-heading">
+        <h2 id="queue-title">{{ staff() ? 'Claim queue' : 'Submitted claims' }}</h2>
+        <label>
+          <span class="sr-only">Filter by status</span>
+          <select aria-label="Filter by status" [ngModel]="filter()" (ngModelChange)="filter.set($event)">
+            <option value="ALL">All statuses</option>
+            <option value="OPEN">Open</option>
+            <option value="CLOSED">Closed</option>
+          </select>
+        </label>
+      </div>
+      @if (loading()) {
+        <p class="queue-empty">Loading claims…</p>
+      } @else if (!visibleClaims().length) {
+        <p class="queue-empty">{{ filter() === 'ALL' ? 'No claims yet.' : 'No claims match this filter.' }}</p>
+      }
+      <ul class="claim-list">
+        @for (claim of visibleClaims(); track claim.id) {
+          <li>
+            <button type="button" class="claim-row" [class.selected]="selected() === claim.id"
+              [attr.aria-current]="selected() === claim.id ? 'true' : null" [disabled]="busy()" (click)="select(claim.id)">
+              <span class="row-main">
+                <span class="claim-ref">CLM-{{ ref(claim.id) }}</span>
+                <span>{{ claim.line === 'MOTOR' ? 'Motor' : 'Property' }} · {{ markets[claim.market].name }}</span>
+              </span>
+              <span class="row-side">
+                <span class="status" [attr.data-status]="claim.status">{{ labels[claim.status] }}</span>
+                <span class="row-amount">{{ claim.currency }} {{ claim.estimatedAmount | number:'1.2-2' }}</span>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="panel dossier" aria-label="Claim details">
+      @if (detail(); as item) {
+        <div class="detail-heading">
+          <div>
+            <div class="claim-ref">CLM-{{ ref(item.claim.id) }}</div>
+            <h2>{{ item.claim.line === 'MOTOR' ? 'Motor' : 'Property' }} claim</h2>
+          </div>
+          <span class="status" [attr.data-status]="item.claim.status">{{ labels[item.claim.status] }}</span>
+        </div>
+        <dl class="claim-facts">
+          <div><dt>Market</dt><dd>{{ markets[item.claim.market].name }}</dd></div>
+          <div><dt>Estimate</dt><dd>{{ item.claim.currency }} {{ item.claim.estimatedAmount | number:'1.2-2' }}</dd></div>
+          @if (staff()) {
+            <div><dt>Claimant</dt><dd>{{ item.claim.claimantRef === 'maya-tan' ? 'Maya Tan' : 'Alex Lim' }}</dd></div>
+            <div><dt>Assignee</dt><dd>{{ item.claim.assigneeRef ?? 'Unassigned' }}</dd></div>
+          }
+        </dl>
+        <p class="description">{{ item.claim.description }}</p>
+        @if (item.claim.infoRequest; as request) {
+          <section class="case-note">
+            <h3>{{ item.claim.status === 'INFO_REQUESTED' ? 'Information needed' : 'Last information request' }}</h3>
+            <p>{{ request }}</p>
+            @if (item.claim.infoResponse) { <p><strong>Response</strong> {{ item.claim.infoResponse }}</p> }
+            @if (item.claim.attachmentName) {
+              <button class="text-button" type="button" (click)="download(item.claim)">Download {{ item.claim.attachmentName }}</button>
+            }
+          </section>
+        }
+        @if (item.claim.decisionReason) {
+          <section class="case-note decision-note">
+            <h3>Decision</h3><p>{{ item.claim.decisionReason }}</p>
+          </section>
+        }
+
+        @if (staff() && (item.claim.status === 'SUBMITTED' || item.claim.status === 'INFO_PROVIDED')) {
+          <form class="action-form" (ngSubmit)="review(item.claim.id)">
+            <h3>Review claim</h3>
+            <label>Action
+              <select name="action" [(ngModel)]="staffAction">
+                <option value="INFO">Request information</option>
+                <option value="SETTLED">Settle claim</option>
+                <option value="REJECTED">Reject claim</option>
+              </select>
+            </label>
+            <label>{{ staffAction === 'INFO' ? 'What information is needed?' : 'Decision reason' }}
+              <textarea name="note" [(ngModel)]="note" rows="3" maxlength="1000" required></textarea>
+            </label>
+            <button class="primary" type="submit" [disabled]="busy() || !note.trim()">
+              {{ staffAction === 'INFO' ? 'Request information' : staffAction === 'SETTLED' ? 'Settle claim' : 'Reject claim' }}
+            </button>
+          </form>
+        }
+        @if (!staff() && item.claim.status === 'INFO_REQUESTED') {
+          <form class="action-form" (ngSubmit)="respond(item.claim.id)">
+            <h3>Respond to request</h3>
+            <label>Your response <textarea name="note" [(ngModel)]="note" rows="3" maxlength="1000"></textarea></label>
+            <label>Attachment <small>(optional with a response · PDF or TXT, up to 2 MB)</small>
+              <input name="file" type="file" accept=".pdf,.txt" (change)="chooseFile($event)">
+            </label>
+            <button class="primary" type="submit" [disabled]="busy() || (!note.trim() && !file)">Send information</button>
+          </form>
+        }
+
+        <section class="timeline">
+          <h3>Status timeline</h3>
+          <ol>
+            @for (event of item.timeline; track event.eventId) {
+              <li>
+                <strong>{{ labels[event.status] }}</strong>
+                <time [attr.datetime]="event.occurredAt">{{ event.occurredAt | date:'medium' }}</time>
+              </li>
+            }
+          </ol>
+          @if (timelinePending()) { <p class="muted" role="status">Updating the timeline…</p> }
+        </section>
+      } @else {
+        <p class="muted">{{ selected() || loading() ? 'Loading claim details…' : 'Select a claim to see its details.' }}</p>
+      }
+    </section>
+  </div>
+</main>

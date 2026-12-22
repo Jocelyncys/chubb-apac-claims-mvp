@@ -1,0 +1,96 @@
+export type Actor = 'maya-tan' | 'alex-lim' | 'staff-apac';
+export type Status = 'SUBMITTED' | 'INFO_REQUESTED' | 'INFO_PROVIDED' | 'SETTLED' | 'REJECTED';
+export type Outcome = Extract<Status, 'SETTLED' | 'REJECTED'>;
+
+export const markets = {
+  SG: { name: 'Singapore', currency: 'SGD' },
+  MY: { name: 'Malaysia', currency: 'MYR' },
+  AU: { name: 'Australia', currency: 'AUD' },
+  HK: { name: 'Hong Kong', currency: 'HKD' },
+  TH: { name: 'Thailand', currency: 'THB' },
+  PH: { name: 'Philippines', currency: 'PHP' },
+} as const;
+
+export type Market = keyof typeof markets;
+export type Line = 'MOTOR' | 'PROPERTY';
+
+export interface Submission {
+  market: Market;
+  line: Line;
+  estimatedAmount: number | null;
+  description: string;
+}
+
+export interface Claim extends Omit<Submission, 'estimatedAmount'> {
+  id: string;
+  currency: string;
+  status: Status;
+  estimatedAmount: number;
+  claimantRef: string;
+  assigneeRef: string | null;
+  infoRequest: string | null;
+  infoResponse: string | null;
+  decisionReason: string | null;
+  attachmentName: string | null;
+  version: number;
+  updatedAt: string;
+}
+
+export interface Detail {
+  claim: Claim;
+  timeline: { eventId: string; version: number; status: Status; occurredAt: string }[];
+}
+
+export interface Exposure {
+  market: Market;
+  currency: string;
+  openCount: number;
+  amount: number;
+}
+
+export class ClaimsApi {
+  constructor(private readonly actor: Actor) {}
+
+  list() { return this.read<Claim[]>('/claims'); }
+  detail(id: string) { return this.read<Detail>(`/claims/${id}`); }
+  exposure() { return this.read<Exposure[]>('/exposure'); }
+  submit(input: Submission) { return this.write<Claim>('/claims', input); }
+  requestInfo(id: string, note: string) { return this.write<Claim>(`/claims/${id}/info-request`, { note }); }
+  decide(id: string, outcome: Outcome, reason: string) {
+    return this.write<Claim>(`/claims/${id}/decision`, { outcome, reason });
+  }
+
+  provideInfo(id: string, note: string, file: File | null) {
+    const form = new FormData();
+    form.set('note', note);
+    if (file) form.set('file', file);
+    return this.write<Claim>(`/claims/${id}/info-response`, form);
+  }
+
+  async attachment(id: string) {
+    return (await this.request(`/claims/${id}/attachment`)).blob();
+  }
+
+  private async read<T>(path: string): Promise<T> {
+    return (await this.request(path)).json();
+  }
+
+  private async write<T>(path: string, data: unknown): Promise<T> {
+    const headers = new Headers({ 'X-Correlation-Id': crypto.randomUUID() });
+    if (!(data instanceof FormData)) headers.set('Content-Type', 'application/json');
+    const body = data instanceof FormData ? data : JSON.stringify(data);
+    return (await this.request(path, { method: 'POST', headers, body })).json();
+  }
+
+  private async request(path: string, options: RequestInit = {}) {
+    const headers = new Headers(options.headers);
+    headers.set('X-Demo-Actor', this.actor);
+    const response = await fetch(`/api${path}`, { ...options, headers, cache: 'no-store',
+      signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new Error(body?.message ?? `Request failed (${response.status}).`);
+    }
+    return response;
+  }
+}
